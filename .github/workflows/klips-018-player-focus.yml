@@ -1,4 +1,4 @@
-name: "Клипс 0.1.8 — реальный Reels: small и landscape после устранения системного ANR"
+name: "Клипс 0.1.8 — реальный Reels: landscape и физический жест выше порога"
 on:
   push:
     branches: [test/klips-0.1.8-player-focus]

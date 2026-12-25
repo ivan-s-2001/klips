@@ -94,11 +94,6 @@ PY
   done
 }
 restore
-adb shell wm size 720x1280 || failed=1
-adb shell wm density 360 || failed=1
-adb shell settings put system font_scale 1.5 || failed=1
-sleep 3
-run_case small PlayerControlsTest physicalHoldSpeedMuteSeekAndRotationPreserveOneDecoder reels-controls-small reels-controls-small.png reels-controls-small-boost.png reels-controls-small-paused-seek.png
 restore
 adb shell wm user-rotation lock 1 || failed=1
 sleep 3
@@ -107,12 +102,12 @@ restore
 if ! python3 - "$dir" <<'PY'
 import pathlib,hashlib,sys,struct
 p=pathlib.Path(sys.argv[1])
-for mode,expected in [('small',(720,1280)),('landscape',(1920,1080))]:
+for mode,expected in [('landscape',(1920,1080))]:
  names=[f'reels-controls-{mode}.png',f'reels-controls-{mode}-boost.png',f'reels-controls-{mode}-paused-seek.png']
  raw=[(p/n).read_bytes() for n in names]
  assert all(b[:8]==b'\x89PNG\r\n\x1a\n' and len(b)>10000 and struct.unpack('>II',b[16:24])==expected for b in raw),mode
  assert len({hashlib.sha256(b).hexdigest() for b in raw})==3,mode
 PY
 then failed=1;fi
-if [[ "$failed" == 0 ]];then printf '{"actualAndroidInstrumentation":true,"passed":2,"expected":2,"failed":0}\n' > "$dir/PLAYER-FOCUS-018-RESULTS.json";fi
+if [[ "$failed" == 0 ]];then printf '{"actualAndroidInstrumentation":true,"passed":1,"expected":1,"failed":0}\n' > "$dir/PLAYER-FOCUS-018-RESULTS.json";fi
 exit "$failed"

@@ -229,10 +229,16 @@ class PlayerControlsTest {
                 val distance=bottom-top
                 assertTrue("Safe video gesture area header=$header footer=$footer scrub=$freshScrub viewport=${w}x$h",distance>h*.25f)
                 val x=(w*.45f).toInt()
-                val y1=bottom-(distance*.08f).toInt()
-                val y2=top+(distance*.08f).toInt()
+                // Compose's default slow-drag snap threshold is half the page.
+                // The actual 1920x1080 landscape measured safe region is
+                // 609px; use the complete safe region rather than shrinking
+                // it below the 540px threshold. No programmatic page jump.
+                val margin=if(mode=="landscape")0 else (distance*.08f).toInt()
+                val y1=bottom-margin
+                val y2=top+margin
+                if(mode=="landscape")assertTrue("Drag exceeds half page including touch slop",y1-y2>h*.53f)
                 android.util.Log.i("KlipsControls","Physical page drag first=$first second=$second from=$x,$y1 to=$x,$y2 header=$header footer=$footer scrub=$freshScrub")
-                shell("input swipe $x $y1 $x $y2 220")
+                shell("input swipe $x $y1 $x $y2 180")
                 waitState("Vertical swipe chooses next recorded clip") { it.currentClipId==second }
                 waitRate(1.5f)
                 waitState("Mute applied before new decoder plays"){ it.appliedMuteForTest==true }
