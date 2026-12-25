@@ -142,6 +142,8 @@ private fun canRetryProgressive(error: Throwable): Boolean {
 }
 
 internal fun classifyError(error: Throwable): ClipError {
+    if (android.os.Build.VERSION.SDK_INT >= 31 && error is android.app.ForegroundServiceStartNotAllowedException)
+        return ClipError.BACKGROUND_START
     if (error is EngineFailure) return ClipError.ENGINE
     if (error is NoPlayableVideo) return ClipError.UNSUPPORTED
     if (error is PublicAccessFailure) return error.reason

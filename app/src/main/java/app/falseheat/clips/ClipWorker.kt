@@ -17,6 +17,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -46,12 +47,35 @@ internal fun downloadNotificationsAvailable(context: Context): Boolean {
 
 internal object ClipQueue {
     private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    fun enqueue(context: Context, id: String, replace: Boolean = false) {
-        val work = OneTimeWorkRequestBuilder<ClipWorker>()
+    fun enqueue(context: Context, id: String, replace: Boolean = false, quick: Boolean = false) {
+        val builder = OneTimeWorkRequestBuilder<ClipWorker>()
             .setInputData(workDataOf("id" to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(workName(id), if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, work)
+        if (quick) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        WorkManager.getInstance(context).enqueueUniqueWork(workName(id), if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, builder.build())
+    }
+
+    /** Called only by the explicit no-display share Activity. Persist before
+     * returning to the source; active duplicate shares use the same durable row. */
+    fun addFromShare(context: Context, link: ClipLink, quality: Quality): String {
+        check(hasConsent(context) && downloadNotificationsAvailable(context))
+        val db = ClipStore.get(context)
+        val id = db.create(link, quality, sharePending = true)
+        try {
+            // Post an immediate queue notification without waiting for network/worker scheduling.
+            // Never replace an active job's progress with an indeterminate queued state.
+            if (db.find(id)?.state == ClipState.QUEUED) {
+                val manager = context.getSystemService(NotificationManager::class.java)
+                ensureDownloadChannel(manager)
+                runCatching { manager.notify(notificationId(id), downloadProgressNotification(context, id, -1, queued = true)) }
+            }
+            enqueue(context, id, quick = true)
+        } catch (failure: Exception) {
+            context.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
+            db.fail(id, ClipError.INTERRUPTED)
+            throw failure
+        }
+        return id
     }
 
     suspend fun add(context: Context, link: ClipLink, quality: Quality, sharePending: Boolean = false): String = withContext(Dispatchers.IO) {
@@ -119,11 +143,38 @@ class CancelDownloadReceiver : BroadcastReceiver() {
 
 private fun notificationId(id: String): Int = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
 
+private fun ensureDownloadChannel(manager: NotificationManager) {
+    manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки Клипс", NotificationManager.IMPORTANCE_LOW))
+}
+
+private fun downloadProgressNotification(context: Context, id: String, percent: Int, queued: Boolean = false): Notification {
+    // Include a unique intent data URI to avoid PendingIntent identity collisions.
+    val intent = Intent(context, CancelDownloadReceiver::class.java).putExtra("id", id)
+        .setData(Uri.parse("klips://cancel/$id"))
+    val cancel = PendingIntent.getBroadcast(context, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    return NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
+        .setContentTitle(if (queued) "Видео в очереди" else "Сохраняем видео")
+        .setContentText(if (queued) "Ожидает загрузки" else if (percent >= 100) "Объединяем видео и звук" else if (percent >= 0) "$percent%" else "Подготовка…")
+        .setOnlyAlertOnce(true).setOngoing(true).setProgress(100, percent.coerceAtLeast(0), percent !in 0..99)
+        .addAction(0, "Отмена", cancel).build()
+}
+
+internal fun shareResultIntent(context: Context, id: String): Intent =
+    Intent(context, ShareResultActivity::class.java).putExtra("id", id)
+        .setData(Uri.parse("klips://share-result/$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     private val ctx = applicationContext
     private val db = ClipStore.get(ctx)
     private val resolver = ctx.contentResolver
     private val manager = ctx.getSystemService(NotificationManager::class.java)
+
+    // Required for expedited WorkManager jobs on Android versions before API 31.
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val id = requireNotNull(inputData.getString("id"))
+        channel()
+        return ForegroundInfo(notificationId(id), progressNotification(id, -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }
 
     override suspend fun doWork(): Result = oneDownload.withLock {
         val id = inputData.getString("id") ?: return@withLock Result.failure()
@@ -166,13 +217,17 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
                 check(dir.mkdirs())
             }
             var lastPercent = -1
-            val downloaded = ClipEngine.download(ctx, initial, dir) { percent ->
+            val onProgress: (Int) -> Unit = { percent ->
                 if (percent != lastPercent) {
                     lastPercent = percent
                     db.progress(id, percent)
                     runCatching { manager.notify(notificationId(id), progressNotification(id, percent)) }
                 }
             }
+            // Only debug instrumentation can substitute a locally generated fixture.
+            val fixture = if (BuildConfig.DEBUG) syntheticDownload else null
+            val downloaded = if (fixture != null) fixture(ctx, initial, dir, onProgress)
+                else ClipEngine.download(ctx, initial, dir, onProgress)
             coroutineContext.ensureActive()
             val name = galleryName(initial)
             val reservation = withContext(Dispatchers.IO) { ClipGallery.reserve(resolver, name) }
@@ -210,25 +265,17 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         }
     }
 
-    private fun channel() {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки Клипс", NotificationManager.IMPORTANCE_LOW))
-    }
+    private fun channel() = ensureDownloadChannel(manager)
 
-    private fun progressNotification(id: String, percent: Int): Notification {
-        val intent = Intent(ctx, CancelDownloadReceiver::class.java).putExtra("id", id)
-        val cancel = PendingIntent.getBroadcast(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_download)
-            .setContentTitle("Сохраняем видео").setContentText(if (percent >= 0) "$percent%" else "Подготовка…")
-            .setOnlyAlertOnce(true).setOngoing(true).setProgress(100, percent.coerceAtLeast(0), percent < 0)
-            .addAction(0, "Отмена", cancel).build()
-    }
+    private fun progressNotification(id: String, percent: Int): Notification =
+        downloadProgressNotification(ctx, id, percent)
 
     private fun finished(id: String, silent: Boolean) {
         channel()
-        // The user taps the notification before a trusted, non-exported trampoline shares.
+        // The user taps the notification before a trusted, non-exported Activity opens a chooser.
         // WorkManager never starts an Activity from the background.
-        val intent = Intent(ctx, ShareResultActivity::class.java).putExtra("id", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val share = PendingIntent.getActivity(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val intent = shareResultIntent(ctx, id)
+        val share = PendingIntent.getActivity(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT)
         val action = if (silent) "Поделиться без звука" else "Поделиться видео"
         runCatching {
             manager.notify(notificationId(id) xor 0x20000000, NotificationCompat.Builder(ctx, CHANNEL)
@@ -247,5 +294,8 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         }
     }
 
-    companion object { private val oneDownload = Mutex() }
+    companion object {
+        private val oneDownload = Mutex()
+        @Volatile internal var syntheticDownload: (suspend (Context, ClipRecord, File, (Int) -> Unit) -> DownloadedClip)? = null
+    }
 }
