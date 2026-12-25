@@ -50,7 +50,7 @@ assert combined['sameEphemeralInstalledSignerUpgrade'] is True and combined['loc
 assert combined['upgrade']['fromVersionCode']==8 and combined['upgrade']['toVersionCode']==9 and combined['upgrade']['oldConfiguredPendingResumedLocally'] is True
 assert re.fullmatch(r'[0-9a-f]{64}',combined['upgrade']['installedCertificateSHA256'])
 assert combined['actualARM64RuntimeVerified'] is False
-assert combined['uniqueGalleryScreens'] and combined['uniquePlayerControlScreens']
+assert combined['uniqueGalleryScreens'] and combined['uniquePlayerControlScreens'] and combined['actualLandscapeGeometry']
 assert len(combined['standard'])==11 and len(set(combined['standard']))==11
 assert set(combined['priorCases'])=={'omb-design-default','omb-design-small','welcome-default','welcome-small','welcome-inbound','album-store','album-ui-default','album-ui-small','dedup-file','dedup-alias','dedup-retry-race','bulk-receiver'}
 assert combined['focusedCases']=={'cobalt-tls':'actualHttpsCobaltTunnelStoresSyntheticVideoAndAudio','cobalt-cancel':'actualSlowHttpsTunnelCanBeCanceledWithoutPartialVideo','gallery-feed':'feedHasPendingTileDateJumpSelectionAndNoQueueTab'}

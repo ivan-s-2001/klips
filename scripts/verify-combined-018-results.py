@@ -1,4 +1,4 @@
-import json,pathlib,re,tarfile,sys,xml.etree.ElementTree as ET,hashlib,os
+import json,pathlib,re,tarfile,sys,xml.etree.ElementTree as ET,hashlib,os,struct
 p=pathlib.Path(sys.argv[1])
 def case(label,method):
  s=(p/(label+'.txt')).read_text()
@@ -51,8 +51,12 @@ def unique_screens(names):
  assert all(b[:8]==b'\x89PNG\r\n\x1a\n' and len(b)>10000 for b in raw),names
  assert len({hashlib.sha256(b).hexdigest() for b in raw})==len(names),names
 unique_screens(['gallery-inline-progress.png','gallery-date-jump.png','gallery-selection.png'])
-for mode in ('default','small','landscape'):
- unique_screens([f'reels-controls-{mode}.png',f'reels-controls-{mode}-boost.png',f'reels-controls-{mode}-paused-seek.png'])
+for mode,geometry in [('default',(1080,1920)),('small',(720,1280)),('landscape',(1920,1080))]:
+ names=[f'reels-controls-{mode}.png',f'reels-controls-{mode}-boost.png',f'reels-controls-{mode}-paused-seek.png']
+ unique_screens(names)
+ assert all(struct.unpack('>II',(p/n).read_bytes()[16:24])==geometry for n in names),mode
+rotated=(p/'reels-controls-rotated.png').read_bytes()
+assert rotated[:8]==b'\x89PNG\r\n\x1a\n' and len(rotated)>10000 and struct.unpack('>II',rotated[16:24])==(1920,1080)
 assert len(expected)+len(prior)+len(focus)+len(changed)==52
 report={"actualAndroidInstrumentation":True,"apiLevel":35,"abi":"x86_64","expected":52,"passed":52,"failed":0,
 "priorIndependentRun":51855159288,"priorIndependentCommit":os.environ["PRIOR_X86"],
@@ -60,7 +64,7 @@ report={"actualAndroidInstrumentation":True,"apiLevel":35,"abi":"x86_64","expect
 "combinedChangedRun":int(os.environ["COMBINED_RUN"]),"combinedChangedCommit":os.environ["COMBINED_X86"],"combinedChangedCases":23,"playerFocusRun":int(os.environ["PLAYER_FOCUS_RUN"]),"playerFocusCommit":os.environ["PLAYER_FOCUS_X86"],"playerFocusCases":3,"reusedActualCases":26,
 "sameEphemeralInstalledSignerUpgrade":True,"upgrade":{"fromVersionCode":8,"toVersionCode":9,"installedCertificateSHA256":next(iter(digests)),"oldConfiguredPendingResumedLocally":True},
 "localOnlyProductionRouting":True,"actualSyntheticLocalAacH264MuxTlsCancel":True,
-"actualARM64RuntimeVerified":False,"standard":[f"{c}#{n}" for c,n in sorted(expected)],"priorCases":prior,"focusedCases":focus,"combinedCases":changed,"uniqueGalleryScreens":True,"uniquePlayerControlScreens":True,
+"actualARM64RuntimeVerified":False,"standard":[f"{c}#{n}" for c,n in sorted(expected)],"priorCases":prior,"focusedCases":focus,"combinedCases":changed,"uniqueGalleryScreens":True,"uniquePlayerControlScreens":True,"actualLandscapeGeometry":True,
 "rotationProof":"Player rotation actually tested; translucent share panel may inherit source orientation and uses real Activity recreation if physical rotation is blocked."}
 pathlib.Path(sys.argv[2]).write_text(json.dumps(report,indent=2)+"\n")
 print('COMBINED ANDROID GATE 52/52: 26 unchanged actual + 23 changed actual + 3 scoped PlayerControls actual cases')

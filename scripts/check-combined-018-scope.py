@@ -31,9 +31,10 @@ assert 'CobaltPrefs.selected(' not in git(combined,root+'ClipWorker.kt')
 assert 'CobaltSettingsGroup()' not in git(combined,root+'LibraryUi.kt')
 print('SCOPED SOURCE EQUIVALENCE: unchanged gallery/album/dedup/receiver/welcome; only route migrations/settings; legacy endpoint no production routing')
 
-# Final PlayerActivity differs from 23 prior passes only by slider accessibility semantics.
+# PlayerActivity differs from 23 prior passes by slider semantics and one bounded local decoder recovery; both are rechecked in actual controls suite.
 p=root+'PlayerActivity.kt'
-actual=git(combined,p)
+slider_prod='2d17cf9f4a11e49393861f6b328392fa0b4fa160'
+actual=git(slider_prod,p)
 for line in ["import androidx.compose.ui.semantics.clearAndSetSemantics\n","import androidx.compose.ui.semantics.ProgressBarRangeInfo\n","import androidx.compose.ui.semantics.progressBarRangeInfo\n","import androidx.compose.ui.semantics.setProgress\n","import androidx.compose.ui.semantics.stateDescription\n","import androidx.compose.ui.semantics.disabled\n"]:
  assert actual.count(line)==1,line
  actual=actual.replace(line,'')
@@ -42,4 +43,13 @@ assert actual.count(block)==1
 assert actual.replace(block,"                            .semantics { contentDescription=\"Перемотка видео\" },\n")==git(baseline,p)
 main_diff=subprocess.check_output(['git','diff','--name-only',baseline,combined,'--','app/src/main'],text=True).splitlines()
 assert main_diff==[p],main_diff
-print('FINAL SCOPED DIFF: only explicit slider accessibility semantics, actual PlayerControls rechecked')
+final_blob=subprocess.check_output(['git','rev-parse',combined+':'+p],text=True).strip()
+assert final_blob=='6fa8b159d02101ffdfd575019942576b8317b828',final_blob
+assert subprocess.check_output(['git','diff','--name-only',slider_prod,combined,'--','app/src/main'],text=True).splitlines()==[p]
+final=git(combined,p)
+assert 'decoderRecoveryPending=recoverable&&!decoderRetryUsed' in final
+assert 'if(videoView==null) playbackError=false' in final
+assert 'extra!=MediaPlayer.MEDIA_ERROR_MALFORMED' in final
+assert 'extra!=MediaPlayer.MEDIA_ERROR_UNSUPPORTED' in final
+assert 'extra!=MediaPlayer.MEDIA_ERROR_IO' in final
+print('FINAL SCOPED DIFF: explicit slider accessibility semantics and bounded one-view recovery; exact final PlayerActivity rechecked')
