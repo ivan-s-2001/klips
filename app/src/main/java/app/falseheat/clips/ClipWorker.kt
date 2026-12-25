@@ -73,7 +73,9 @@ internal object ClipQueue {
                 ensureDownloadChannel(manager)
                 runCatching { manager.notify(notificationId(id), downloadProgressNotification(context, id, -1, queued = true)) }
             }
-            enqueue(context, id, quick = true)
+            val row = db.find(id)
+            if (row?.state == ClipState.DONE) postCompletionNotification(context,id,row.silent)
+            else enqueue(context, id, quick = true)
         } catch (failure: Exception) {
             context.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
             db.fail(id, ClipError.INTERRUPTED)
@@ -84,8 +86,12 @@ internal object ClipQueue {
 
     suspend fun add(context: Context, link: ClipLink, quality: Quality, sharePending: Boolean = false): String = withContext(Dispatchers.IO) {
         check(hasConsent(context))
-        val id = ClipStore.get(context).createRouted(link, quality, sharePending, CobaltPrefs.selected(context)?.value)
-        enqueue(context, id)
+        val db = ClipStore.get(context)
+        val id = db.createRouted(link, quality, sharePending, CobaltPrefs.selected(context)?.value)
+        val row = db.find(id)
+        if (row?.state == ClipState.DONE) {
+            if (sharePending) postCompletionNotification(context,id,row.silent)
+        } else enqueue(context, id)
         id
     }
 

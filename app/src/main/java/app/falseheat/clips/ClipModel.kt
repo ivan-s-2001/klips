@@ -42,7 +42,10 @@ data class ClipRecord(
     val width: Int = 0,
     val height: Int = 0,
     val sharePending: Boolean = false,
-    val cobaltEndpoint: String? = null
+    val cobaltEndpoint: String? = null,
+    val activityAt: Long = created,
+    val mediaKey: String? = null,
+    val redirectTo: String? = null
 ) {
     val displayTitle: String get() = title?.takeIf { it.isNotBlank() } ?: link.platform.label
     val aspectRatio: Float get() = if (width > 0 && height > 0) (width.toFloat() / height).coerceIn(0.55f, 1.9f) else 9f / 16f
@@ -83,8 +86,8 @@ fun libraryVideos(records: List<ClipRecord>, query: String, sort: VideoSort): Li
     val visible = records.filter { it.state == ClipState.DONE && it.uri != null &&
         (q.isEmpty() || listOf(it.displayTitle, it.link.platform.label, it.link.url).any { value -> value.lowercase(java.util.Locale.ROOT).contains(q) }) }
     return when (sort) {
-        VideoSort.NEWEST -> visible.sortedWith(compareByDescending<ClipRecord> { it.created }.thenByDescending { it.id })
-        VideoSort.OLDEST -> visible.sortedWith(compareBy<ClipRecord> { it.created }.thenBy { it.id })
-        VideoSort.TITLE -> visible.sortedWith(compareBy<ClipRecord> { it.displayTitle.lowercase(java.util.Locale.ROOT) }.thenByDescending { it.created })
+        VideoSort.NEWEST -> visible.sortedWith(compareByDescending<ClipRecord> { it.activityAt }.thenByDescending { it.id })
+        VideoSort.OLDEST -> visible.sortedWith(compareBy<ClipRecord> { it.activityAt }.thenBy { it.id })
+        VideoSort.TITLE -> visible.sortedWith(compareBy<ClipRecord> { it.displayTitle.lowercase(java.util.Locale.ROOT) }.thenByDescending { it.activityAt })
     }
 }

@@ -3,6 +3,7 @@ package app.falseheat.clips
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,7 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 /** Private durable queue. No source cookies, accounts, credentials or logs are stored. */
-internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 6) {
+internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 7) {
+    private val resolver = context.contentResolver
     private val _changes = MutableStateFlow(0L)
     val changes = _changes.asStateFlow()
     override fun onConfigure(db: SQLiteDatabase) {
@@ -32,9 +34,11 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             state TEXT NOT NULL, progress INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
             uri TEXT, error TEXT, file_name TEXT, silent INTEGER NOT NULL DEFAULT 0, title TEXT, duration_seconds INTEGER NOT NULL DEFAULT 0,
             width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, share_pending INTEGER NOT NULL DEFAULT 0,
-            cobalt_endpoint TEXT NOT NULL DEFAULT '')""")
+            cobalt_endpoint TEXT NOT NULL DEFAULT '', activity_at INTEGER NOT NULL DEFAULT 0,
+            media_key TEXT, redirect_to TEXT)""")
         db.execSQL("CREATE INDEX clips_state ON clips(state, created)")
         createAlbumTables(db)
+        db.execSQL("CREATE INDEX clips_identity ON clips(media_key,state,activity_at)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE clips ADD COLUMN silent INTEGER NOT NULL DEFAULT 0")
@@ -47,17 +51,31 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         if (oldVersion < 4) db.execSQL("ALTER TABLE clips ADD COLUMN share_pending INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 5) createAlbumTables(db)
         if (oldVersion < 6) db.execSQL("ALTER TABLE clips ADD COLUMN cobalt_endpoint TEXT NOT NULL DEFAULT ''")
+        if (oldVersion < 7) {
+            db.execSQL("ALTER TABLE clips ADD COLUMN activity_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE clips ADD COLUMN media_key TEXT")
+            db.execSQL("ALTER TABLE clips ADD COLUMN redirect_to TEXT")
+            db.execSQL("UPDATE clips SET activity_at=created")
+            val keys = db.rawQuery("SELECT id,url,platform FROM clips", null).use { c ->
+                buildList { while (c.moveToNext()) {
+                    val key = mediaIdentity(ClipLink(c.getString(1), ClipPlatform.valueOf(c.getString(2))))
+                    if (key != null) add(c.getString(0) to key)
+                } }
+            }
+            keys.forEach { (id,key) -> db.update("clips", ContentValues().apply { put("media_key",key) }, "id=?", arrayOf(id)) }
+            db.execSQL("CREATE INDEX clips_identity ON clips(media_key,state,activity_at)")
+        }
     }
     private fun changed() { _changes.value = _changes.value + 1 }
 
     private fun Cursor.record(): ClipRecord = ClipRecord(
         getString(0), ClipLink(getString(1), ClipPlatform.valueOf(getString(2))),
         Quality.valueOf(getString(3)), ClipState.valueOf(getString(4)), getInt(5),
-        getLong(6), getLong(7), getString(8), getString(9)?.let(ClipError::valueOf), getString(10), getInt(11) != 0, getString(12), getInt(13), getInt(14), getInt(15), getInt(16) != 0, getString(17).takeIf { it.isNotBlank() }
+        getLong(6), getLong(7), getString(8), getString(9)?.let(ClipError::valueOf), getString(10), getInt(11) != 0, getString(12), getInt(13), getInt(14), getInt(15), getInt(16) != 0, getString(17).takeIf { it.isNotBlank() }, getLong(18).takeIf { it > 0 } ?: getLong(6), getString(19), getString(20)
     )
 
     @Synchronized fun all(): List<ClipRecord> =
-        readableDatabase.rawQuery("SELECT * FROM clips ORDER BY created DESC,id DESC", null).use { c ->
+        readableDatabase.rawQuery("SELECT * FROM clips ORDER BY activity_at DESC,id DESC", null).use { c ->
             buildList { while (c.moveToNext()) add(c.record()) }
         }
 
@@ -71,24 +89,51 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
     @Synchronized fun createRouted(link: ClipLink, quality: Quality, sharePending: Boolean = false, cobaltEndpoint: String?): String {
         check((parseSharedClip(link.url) as? LinkResult.Accepted)?.link == link)
         require(cobaltEndpoint==null||CobaltEndpoint.parse(cobaltEndpoint)?.value==cobaltEndpoint)
-        val current = readableDatabase.rawQuery(
-            "SELECT id FROM clips WHERE url=? AND quality=? AND cobalt_endpoint=? AND state IN ('QUEUED','ACTIVE','PUBLISHING') LIMIT 1",
-            arrayOf(link.url, quality.name,cobaltEndpoint.orEmpty())
-        ).use { if (it.moveToFirst()) it.getString(0) else null }
-        if (current != null) {
-            if (sharePending && find(current)?.sharePending != true)
-                mutate(current, setOf(ClipState.QUEUED, ClipState.ACTIVE, ClipState.PUBLISHING), ContentValues().apply { put("share_pending", 1) })
-            return current
-        }
-        val id = UUID.randomUUID().toString()
+        val key = requireNotNull(mediaIdentity(link))
+        val db = writableDatabase
         val now = System.currentTimeMillis()
-        writableDatabase.insertOrThrow("clips", null, ContentValues().apply {
-            put("id", id); put("url", link.url); put("platform", link.platform.name); put("quality", quality.name)
-            put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now); put("share_pending", if (sharePending) 1 else 0)
-            put("cobalt_endpoint",cobaltEndpoint.orEmpty())
-        })
-        changed()
-        return id
+        db.beginTransaction()
+        try {
+            val matches = db.rawQuery(
+                "SELECT * FROM clips WHERE media_key=? AND redirect_to IS NULL ORDER BY activity_at DESC,id DESC",
+                arrayOf(key)
+            ).use { c -> buildList { while(c.moveToNext()) add(c.record()) } }
+            // Existing visible and readable video wins, regardless of requested format or route.
+            val done = matches.firstOrNull { it.state == ClipState.DONE && savedFileExists(it) }
+            val busy = matches.firstOrNull { !it.state.terminal }
+            val existing = done ?: busy ?: matches.firstOrNull()
+            val id = existing?.id ?: UUID.randomUUID().toString()
+            if (existing == null) {
+                db.insertOrThrow("clips", null, ContentValues().apply {
+                    put("id", id); put("url", link.url); put("platform", link.platform.name); put("quality", quality.name)
+                    put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now)
+                    put("activity_at",now); put("media_key",key); put("share_pending", if (sharePending) 1 else 0)
+                    put("cobalt_endpoint",cobaltEndpoint.orEmpty())
+                })
+            } else {
+                val values = ContentValues().apply {
+                    put("activity_at", now); put("updated", now)
+                    if (sharePending) put("share_pending",1)
+                    if (done == null && busy == null) {
+                        put("state",ClipState.QUEUED.name); put("progress",-1); putNull("error"); putNull("uri")
+                        putNull("file_name"); put("silent",0); put("quality",quality.name)
+                        put("cobalt_endpoint",cobaltEndpoint.orEmpty()); put("url",link.url)
+                    }
+                }
+                check(db.update("clips", values, "id=?", arrayOf(id)) == 1)
+            }
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
+            changed()
+        }
+    }
+
+    private fun savedFileExists(row: ClipRecord): Boolean {
+        val uri = row.uri?.let(Uri::parse) ?: return false
+        if (uri.scheme != "content" || uri.authority != "media" || ClipGallery.pending(resolver,uri) != false) return false
+        return runCatching { resolver.openInputStream(uri)?.use { it.read() >= 0 } == true }.getOrDefault(false)
     }
 
     private fun mutate(id: String, allowed: Set<ClipState>, values: ContentValues): Boolean {

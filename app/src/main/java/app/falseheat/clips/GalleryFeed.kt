@@ -27,7 +27,7 @@ internal fun filteredGalleryVideos(records: List<ClipRecord>, query: String, sor
 
 internal data class GallerySection(val key: String, val label: String?, val records: List<ClipRecord>)
 
-/** Use durable creation/add time, never updated (which changes on later share).
+/** Use durable activity/add time, never updated (which changes on later share).
  * Caller provides already sorted and filtered records. Title sort is intentionally
  * flat, while chronology gets stable local-date headings.
  */
@@ -35,7 +35,7 @@ internal fun gallerySections(records: List<ClipRecord>, sort: VideoSort,
     zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): List<GallerySection> {
     if (sort == VideoSort.TITLE) return if (records.isEmpty()) emptyList() else listOf(GallerySection("title", null, records))
     val locale = Locale.forLanguageTag("ru-RU")
-    return records.groupBy { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() }
+    return records.groupBy { Instant.ofEpochMilli(it.activityAt).atZone(zone).toLocalDate() }
         .map { (date, rows) ->
             val label = when {
                 date == today -> "Сегодня"
