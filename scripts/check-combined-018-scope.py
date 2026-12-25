@@ -7,7 +7,7 @@ root='app/src/main/java/app/falseheat/clips/'
 p=root+'ClipWorker.kt'
 assert git(prior,p).replace('CobaltPrefs.selected(context)?.value','null')==git(combined,p),p
 p=root+'ClipModel.kt'
-assert git(prior,p).replace('    STORAGE("Не удалось сохранить в галерее. Проверьте свободное место."),','    STORAGE("Не удалось сохранить в галерее. Проверьте свободное место."),\n    SIZE_LIMIT("Ролик превышает ограничение 500 МБ."),')==git(combined,p),p
+assert git(combined,p).replace('    SIZE_LIMIT("Ролик превышает ограничение 500 МБ."),\n','')==git(prior,p),p
 p=root+'LibraryUi.kt'
 assert git(prior,p).replace('                Text("Папка Movies/Клипс",','                Text("Локальный движок · сервер не требуется", style=Omb.text.rowSub, color=Omb.colors.textSecondary)\n                Text("Папка Movies/Клипс",').replace('        CobaltSettingsGroup()\n','')==git(combined,p),p
 p=root+'ClipStore.kt'
