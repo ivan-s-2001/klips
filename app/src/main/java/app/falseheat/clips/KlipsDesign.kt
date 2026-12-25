@@ -10,6 +10,9 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import android.app.Activity
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -270,6 +273,14 @@ internal fun KlipsTheme(content: @Composable () -> Unit) {
         ClipTheme.DARK -> true
     }
     val colors = if (dark) DarkOmbColors else LightOmbColors
+    SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     CompositionLocalProvider(LocalOmbColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(),
