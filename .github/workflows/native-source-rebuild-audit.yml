@@ -60,7 +60,9 @@ jobs:
             test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
             test -z "$(git status --porcelain)"
             bash -n /src/klips/scripts/rebuild-native-runtime-from-source.sh
+            printf "%s  %s\n" e8fea8e05bc270f4d71fafaaabfc5f17614083618878ada49b401e31ef9b10dc packages/ffmpeg/build.sh | sha256sum -c -
             python3 /src/klips/scripts/prepare-narrow-ffmpeg.py "$PWD"
+            printf "%s  %s\n" bfd77f56942b20590a84d726d2d1eb8e5cadd6df23c56910cde6bb94dc83a3bf packages/ffmpeg/build.sh | sha256sum -c -
             bash -n packages/ffmpeg/build.sh
             ! grep -q "^TERMUX_PKG_BUILD_DEPENDS=" packages/ffmpeg/build.sh
             for package in ffmpeg python quickjs python-pycryptodomex ca-certificates; do
