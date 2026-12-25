@@ -264,7 +264,7 @@ jobs:
             test "$(find "$dir" -name 'cobalt-settings-*.png' -type f | wc -l)" = 2
             test -s "$dir/auto-share-progress.png"
             test -s "$dir/upgrade-verify.txt"
-            jq -e '.actualAndroidInstrumentation==true and .expected==23 and .passed==23 and .failed==0' "$dir/FEATURE-018-RESULTS.json" >/dev/null
+            jq -e '.actualAndroidInstrumentation==true and .expected==24 and .passed==24 and .failed==0' "$dir/FEATURE-018-RESULTS.json" >/dev/null
           fi
           jq -n --arg build "$BUILD" --arg emulator "$EMULATOR" --arg license "$LICENSE" '{build:$build,emulator:$emulator,license:$license,actualARM64RuntimeVerified:false,publicReleaseAllowed:false}' > "$dir/RESULT-STATUS.json"
           (cd "$dir"; sha256sum * > SHA256SUMS)

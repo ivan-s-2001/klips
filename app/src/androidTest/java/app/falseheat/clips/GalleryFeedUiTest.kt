@@ -32,7 +32,7 @@ class GalleryFeedUiTest {
                 assertTrue(store.activate(id));assertTrue(store.publishing(id,reservation.uri.toString(),reservation.displayName,false,"Тест $i",1,160,90))
                 runBlocking{ClipGallery.copy(context.contentResolver,reservation.uri,file)}
                 assertTrue(store.commit(id,reservation.uri.toString()){ClipGallery.publish(context.contentResolver,reservation.uri)})
-                if(i==0)store.writableDatabase.execSQL("UPDATE clips SET activity_at=? WHERE id=?",arrayOf(Instant.parse("2025-01-03T12:00:00Z").toEpochMilli(),id))
+                if(i==0)store.writableDatabase.execSQL("UPDATE clips SET activity_at=? WHERE id=?",arrayOf<Any>(Instant.parse("2025-01-03T12:00:00Z").toEpochMilli(),id))
             }
             val pendingId=store.create((parseSharedClip("https://www.tiktok.com/@demo/video/9876543210") as LinkResult.Accepted).link,Quality.AUTO)
             pending=pendingId

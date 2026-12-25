@@ -88,6 +88,7 @@ run_case default AlbumUiTest sourceCollectionsCustomAlbumAndProtectedDeletionKee
 run_case default GalleryDedupeTest activeAndCompletedDuplicatesReuseRealFileAndKeepAlbums dedup-file
 run_case default GalleryDedupeTest firstPartyResolvedAliasCoalescesBeforeFilePublication dedup-alias
 run_case default GalleryFeedUiTest feedHasPendingTileDateJumpSelectionAndNoQueueTab gallery-feed gallery-inline-progress.png gallery-date-jump.png gallery-selection.png
+run_case default GalleryTest independentReceiverReadsBothMultipleVideoUris bulk-receiver
 run_case default PlayerNavigationTest physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip reels-default reels-default.png
 adb shell wm size 720x1280 || failed=1
 adb shell wm density 360 || failed=1
@@ -159,9 +160,9 @@ if [[ "$failed" = 0 ]]; then
  python3 - "$dir" <<'PY'
 import json,pathlib,sys
 p=pathlib.Path(sys.argv[1])
-labels=["auto-foreground","auto-background","auto-recreation","auto-cancel","welcome-default","welcome-inbound","cobalt-settings-default","cobalt-store","cobalt-tls","cobalt-cancel","album-store","album-ui-default","welcome-small","cobalt-settings-small","album-ui-small","upgrade-seed","upgrade-verify","dedup-file","dedup-alias","gallery-feed","reels-default","reels-small","reels-landscape"]
+labels=["auto-foreground","auto-background","auto-recreation","auto-cancel","welcome-default","welcome-inbound","cobalt-settings-default","cobalt-store","cobalt-tls","cobalt-cancel","album-store","album-ui-default","welcome-small","cobalt-settings-small","album-ui-small","upgrade-seed","upgrade-verify","dedup-file","dedup-alias","gallery-feed","bulk-receiver","reels-default","reels-small","reels-landscape"]
 assert all((p/(name+".txt")).is_file() for name in labels)
-(p/"FEATURE-018-RESULTS.json").write_text(json.dumps({"actualAndroidInstrumentation":True,"expected":23,"passed":23,"failed":0,"cases":labels,"upgradeFrom":8,"upgradeTo":9,"syntheticTlsOnly":True},indent=2)+"\n")
+(p/"FEATURE-018-RESULTS.json").write_text(json.dumps({"actualAndroidInstrumentation":True,"expected":24,"passed":24,"failed":0,"cases":labels,"upgradeFrom":8,"upgradeTo":9,"syntheticTlsOnly":True},indent=2)+"\n")
 PY
 fi
 echo "FEATURE_AND_UPGRADE_EXIT=$failed"

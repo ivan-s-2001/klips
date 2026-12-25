@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -327,9 +328,15 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var bulkDelete by rememberSaveable { mutableStateOf(false) }
     var bulkAlbum by rememberSaveable { mutableStateOf(false) }
+    var confirmSilentBulk by rememberSaveable { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
     val chosen=visible.filter{it.state==ClipState.DONE&&it.id in selection}
     fun finishSelection(){ selecting=false;selection=arrayListOf() }
+    fun shareChosen(){
+        val uris=chosen.mapNotNull{it.uri?.let(Uri::parse)}
+        if(uris.size==chosen.size&&ClipGallery.shareMultiple(context,uris))finishSelection()
+        else Toast.makeText(context,"Не удалось открыть выбранные видео",Toast.LENGTH_SHORT).show()
+    }
     androidx.activity.compose.BackHandler(selecting){finishSelection()}
     LaunchedEffect(visible.map{it.id}) { selection=ArrayList(selection.filter{id->visible.any{it.id==id&&it.state==ClipState.DONE}}) }
     Column(Modifier.fillMaxSize()) {
@@ -369,17 +376,15 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             Text("Выбрано: "+chosen.size,modifier=Modifier.weight(1f),style=Omb.text.cardTitle)
             TextButton(onClick=::finishSelection){Text("Готово")}
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){
             TextButton(enabled=chosen.isNotEmpty(),onClick={
-                val uris=chosen.mapNotNull{it.uri?.let(Uri::parse)}
-                if(uris.size==chosen.size&&ClipGallery.shareMultiple(context,uris))finishSelection()
-                else Toast.makeText(context,"Не удалось открыть выбранные видео",Toast.LENGTH_SHORT).show()
+                if(chosen.any{it.silent})confirmSilentBulk=true else shareChosen()
             }){Text("Поделиться")}
             TextButton(enabled=chosen.isNotEmpty(),onClick={bulkAlbum=true}){Text("В альбом")}
             TextButton(enabled=chosen.isNotEmpty(),onClick={bulkDelete=true}){Text("Удалить",color=Omb.colors.error)}
         }
     } else if(visible.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,
             verticalAlignment=Alignment.CenterVertically) {
             if(sort!=VideoSort.TITLE)TimelineLevel.entries.reversed().forEach { level ->
                 TextButton(onClick={
@@ -391,6 +396,10 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
         }
     }
     }
+    if(confirmSilentBulk)AlertDialog(onDismissRequest={confirmSilentBulk=false},title={Text("Не все видео со звуком")},
+        text={Text("В выбранных роликах есть видео, для которых источник не предоставил звук.")},
+        confirmButton={TextButton(onClick={confirmSilentBulk=false;shareChosen()}){Text("Поделиться")}},
+        dismissButton={TextButton(onClick={confirmSilentBulk=false}){Text("Отмена")}})
     if(bulkDelete)AlertDialog(onDismissRequest={bulkDelete=false},title={Text("Удалить выбранные видео?")},
         text={Text("Будут удалены из Клипса и галереи: ${chosen.size}.")},
         confirmButton={TextButton(onClick={

@@ -54,6 +54,18 @@ internal fun QuickSharePanel(
         shape=KlipsShapes.banner,shadowElevation=10.dp) {
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                AnimatedContent(targetState=completed to failed,label="quickTransferState"){(done,error)->
+                    when{
+                        done->IconButton(onClick=onShare,modifier=Modifier.size(52.dp).testTag("quick-transfer-share")){
+                            Icon(painterResource(R.drawable.ic_share),contentDescription=if(row?.silent==true)"Поделиться без звука" else "Поделиться",tint=Omb.colors.primary,modifier=Modifier.size(30.dp))
+                        }
+                        error->TextButton(onClick=onRetry){Text("Повторить")}
+                        else->IconButton(onClick=onCancel,modifier=Modifier.size(48.dp).testTag("cancel-visible-download")
+                            .then(if(onCancelBounds!=null)Modifier.onGloballyPositioned{onCancelBounds(it.boundsInWindow())}else Modifier)){
+                            Icon(painterResource(R.drawable.ic_close),contentDescription="Отменить загрузку",tint=Omb.colors.textSecondary)
+                        }
+                    }
+                }
                 Box(Modifier.size(76.dp).semantics{contentDescription=status},contentAlignment=Alignment.Center){
                     if(!completed&&!failed){
                         if(raw<0 || row?.state==ClipState.PUBLISHING)CircularProgressIndicator(Modifier.fillMaxSize(),strokeWidth=3.dp,color=Omb.colors.primary)
@@ -67,18 +79,7 @@ internal fun QuickSharePanel(
                         }
                     }
                 }
-                AnimatedContent(targetState=completed to failed,label="quickTransferState"){(done,error)->
-                    when{
-                        done->IconButton(onClick=onShare,modifier=Modifier.size(52.dp).testTag("quick-transfer-share")){
-                            Icon(painterResource(R.drawable.ic_share),contentDescription=if(row?.silent==true)"Поделиться без звука" else "Поделиться",tint=Omb.colors.primary,modifier=Modifier.size(30.dp))
-                        }
-                        error->TextButton(onClick=onRetry){Text("Повторить")}
-                        else->IconButton(onClick=onCancel,modifier=Modifier.size(48.dp).testTag("cancel-visible-download")
-                            .then(if(onCancelBounds!=null)Modifier.onGloballyPositioned{onCancelBounds(it.boundsInWindow())}else Modifier)){
-                            Icon(painterResource(R.drawable.ic_close),contentDescription="Отменить загрузку",tint=Omb.colors.textSecondary)
-                        }
-                    }
-                }
+
             }
             Text(status,style=Omb.text.meta,color=if(failed)Omb.colors.error else Omb.colors.textSecondary,modifier=Modifier.widthIn(max=245.dp).padding(horizontal=4.dp))
             if(!completed&&!failed)TextButton(onClick=onBackground,modifier=Modifier.testTag("quick-transfer-background")){
