@@ -163,3 +163,24 @@ PASS: core source/module checks maintained; actual buildorder excludes Tk/X11 ch
 Original Python SHA `6ce511572bdeb84a16abc2bcc470d2ff0f0a2ce4e6eb03590b50462ab030da6c`, Tk subrecipe SHA `f993701621aa807a73fb8e62ae4660fadc366648d3ec26efc5f5c51b9cac0c8b`, unused fetchmailconf subrecipe SHA `a574e17dbe4ada9cbbfbe6ff59f99e23d56fcae8dad247cbd3f847f05fe369bb`. Modified hashes above verified in CI. No source integrity check disabled.
 6. Host Python 3.12 remains required for CPython cross-build and crossenv. In pinned official immutable Docker verify /usr/bin/python3.12 + required stdlib and real venv. If missing build **host tool only** using the same exact CPython source tar SHA and verified source; never overwrite existing host interpreter; host binaries not shipped. Validate Python 3.12 imports and venv before compiling target. 
 7. Focused workflow only CPython+Cryptodome and their dependencies (FFmpeg and QuickJS already preserved in previous draft). Export recursive TERMUX_OUTPUT_DIR and copy default output fallback into new internal draft with de-duplication, require both draft flag and SHA before/after. No public binary artifacts, no APK, no signer. 60 min bounded source compilation, no public release.
+
+
+## Пятый запуск — CPython / Cryptodome SUCCESS
+
+[51790312148](https://github.com/ivan-s-2001/klips/actions/runs/51790312148), job 160109899867, commit `309ea6f3dcdba10b034dfddef5c4bca86e906a31`: preflight, actual build, проверка 2/2 Python/Cryptodome target DEBs и 6/6 обяз. модуля, no Tk, verified internal draft preservation — все шаги SUCCESS. Доказательство из фактического downloaded archive: host Python 3.12.11; 24 уникальных source targets (core/dependency recipes) completed. 
+Draft id 497350584 asset 940760327, `klips-python-arm64-source-review.tar.gz` 51,150,534B SHA256 `5161e2d0f48c88b387a991b7e7e6822ee0274128c0e73ab04bd7e7d74c527675`, draft=true. Реальный архив скачан из owner-only страницы и SHA/size совпали. В нём 51 DEB (including static/build-only/host-cross packages); сборочный patch SHA `d754024b3c51ce8dd48ad0ed464bb521f621864a14ec5d3a0493635660677844`.
+Дополнительно первый внутренний draft (FFmpeg/QuickJS/CA) скачан, 11,722,745B SHA256 `361bfecd9ff8e978c34642c4d51e8eb471a6b092c2401d60806cdf66e04c625e`, 4 DEBs. 
+Итог из двух verified source builds: 5/5 целевых пакетов. **НЕ** готовый Android runtime: см. конкретный closure ниже.
+
+### Фактический ELF closure
+
+Проверены внутренние SHA256 всех DEBs и архивов; `readelf -h -lW -d` на содержимом каждого ELF. Roots: 4 executables (Python/QuickJS/FFmpeg/FFprobe), все Python dynamic stdlib extensions, Cryptodome native modules и OpenSSL providers. Результат 120 roots, recursive closure 145 AArch64 ELFs из 18 runtime package providers, 0 ambiguous SONAMEs, все PT_LOAD ≥ 16KB. 14 host x86_64 files from glib-cross excluded; static/build tools excluded. Единственный missing non-system DT_NEEDED: `libandroid-glob.so` ← `lib/libavformat.so.61.7.100`. Android platform libraries `libandroid.so` / `libmediandk.so` и другие NDK system libs используются на телефоне; Termux host stub не должен входить в Android app.
+
+Нужна только узкая сборка libandroid-glob 0.6-3; upstream рецепт целиком source-in-tree, BSD 3-Clause, pinned Termux tree object `2492d7d80a52d5f93c38a2ceb0d3be5a133a509e`. Source bytes verified via git show: 
+```text
+LICENSE 5bc2d38d50f282548a27f7dd8b3ac8f3ac696ba501aaacd2bba821b15b018dac
+build.sh d21990594578e13a1b792508e023c9b385fd837c7f2ac0b851ada50a5c953132
+glob.c d9c04df55f97bdc5335c3b76224b47a2b20ccef27c73103208f8074320aba014
+glob.h ff4512c530aea288693f5be17e98c77faf7f449ea439df46164ad34aab197122
+```
+Only this missing runtime package is rebuilt; source and resulting DEB saved in new internal draft. No other ABI/Android build, no public artifact or signer. Static ELF alignment is not runtime test.
