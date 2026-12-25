@@ -65,7 +65,7 @@ class LibraryUiTest {
             compose.waitUntil(10_000) { store.find(id) == null }
             assertNull(ClipGallery.pending(context.contentResolver, uri))
         } finally {
-            context.contentResolver.delete(uri, null, null)
+            cleanupTestMedia(context.contentResolver, uri)
             store.find(id)?.let { if (!it.state.terminal) store.cancel(id); store.forget(id) }
             source.delete()
         }

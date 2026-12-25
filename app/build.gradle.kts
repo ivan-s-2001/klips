@@ -9,6 +9,45 @@ plugins {
 val engineVersion = "2026.12.12"
 val engineSha256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 val engineDirectory = layout.buildDirectory.dir("generated/engine")
+// The upstream binary runtime is pinned to the exact audited AAR bytes, not just Maven coordinates.
+val auditedRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val nativeAarHashes = mapOf(
+    "library-0.18.1.aar" to "579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef",
+    "ffmpeg-0.18.1.aar" to "0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49",
+)
+val verifyNativeRuntime = tasks.register("verifyNativeRuntime") {
+    inputs.files(auditedRuntime)
+    inputs.property("expectedHashes", nativeAarHashes)
+    doLast {
+        val artifacts = auditedRuntime.files
+        check(artifacts.map { it.name }.toSet() == nativeAarHashes.keys)
+        artifacts.forEach { artifact ->
+            val md = MessageDigest.getInstance("SHA-256")
+            artifact.inputStream().buffered().use { input ->
+                val buffer = ByteArray(128 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    md.update(buffer, 0, count)
+                }
+            }
+            val actual = md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(actual == nativeAarHashes[artifact.name]) { "Audited Android native runtime SHA-256 mismatch: ${artifact.name}" }
+        }
+    }
+}
+val licenseDirectory = layout.buildDirectory.dir("generated/license-assets")
+val prepareLicenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
+    into(licenseDirectory)
+    from(rootProject.file("LICENSE")) { into("licenses") }
+    from(rootProject.file("THIRD_PARTY.md")) { into("licenses") }
+    from(rootProject.file("licenses")) { into("licenses") }
+}
+
 val prepareEngine = tasks.register("prepareEngine") {
     inputs.property("version", engineVersion)
     inputs.property("sha256", engineSha256)
@@ -67,14 +106,17 @@ android {
         resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/AL2.0", "META-INF/LGPL2.1")
     }
     sourceSets.getByName("main").assets.directories.add(engineDirectory.get().asFile.absolutePath)
+    sourceSets.getByName("main").assets.directories.add(licenseDirectory.get().asFile.absolutePath)
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release { isMinifyEnabled = false }
     }
 }
-tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(prepareEngine) }
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(prepareEngine, verifyNativeRuntime, prepareLicenseAssets) }
 
 dependencies {
+    add(auditedRuntime.name, "io.github.junkfood02.youtubedl-android:library:0.18.1@aar")
+    add(auditedRuntime.name, "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1@aar")
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

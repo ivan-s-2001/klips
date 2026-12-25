@@ -360,7 +360,7 @@ private fun SettingsPage(updater: UpdateController) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Скачивание", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Только свои ролики или с разрешением. Исходные отметки сохраняются.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (agreed) TextButton(onClick = { saveConsent(context, false); agreed = false }) { Text("Сбросить согласие") }
+                if (agreed) TextButton(onClick = { agreed = false; ClipQueue.revokeConsent(context) }) { Text("Отозвать согласие") }
                 Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

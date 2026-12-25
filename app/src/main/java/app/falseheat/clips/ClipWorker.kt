@@ -20,6 +20,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
@@ -35,6 +38,7 @@ internal fun hasConsent(context: Context): Boolean = context.getSharedPreference
 internal fun saveConsent(context: Context, accepted: Boolean) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().putBoolean("rights", accepted).apply() }
 
 internal object ClipQueue {
+    private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     fun enqueue(context: Context, id: String, replace: Boolean = false) {
         val work = OneTimeWorkRequestBuilder<ClipWorker>()
             .setInputData(workDataOf("id" to id))
@@ -53,6 +57,17 @@ internal object ClipQueue {
     suspend fun recover(context: Context) = withContext(Dispatchers.IO) {
         if (!hasConsent(context)) return@withContext
         ClipStore.get(context).all().filter { !it.state.terminal }.forEach { enqueue(context, it.id) }
+    }
+
+    fun revokeConsent(context: Context) {
+        val app = context.applicationContext
+        saveConsent(app, false)
+        // Process-owned scope: leaving Settings must not cancel the user's revoke operation.
+        queueScope.launch {
+            ClipStore.get(app).all().filter { !it.state.terminal }.forEach { row ->
+                if (!hasConsent(app)) cancel(app, row.id)
+            }
+        }
     }
 
     fun cancel(context: Context, id: String) {

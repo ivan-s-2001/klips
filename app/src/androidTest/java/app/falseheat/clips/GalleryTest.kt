@@ -67,7 +67,7 @@ class GalleryTest {
             assertEquals(first, chooser.clipData!!.getItemAt(0).uri)
         } finally {
             // Only the two fixtures created by this test are deleted.
-            resolver.delete(first, null, null); resolver.delete(second, null, null); temp.delete()
+            cleanupTestMedia(resolver, first); cleanupTestMedia(resolver, second); temp.delete()
         }
     }
 
@@ -104,5 +104,16 @@ class GalleryTest {
         assertFalse(published)
         assertEquals(ClipState.CANCELED, store.find(id)?.state)
         assertTrue(store.forget(id))
+    }
+}
+
+/** Android returns SecurityException for a second deletion of an already removed row.
+ * Only clean up a still-existing fixture; never hide an assertion or repeat the app's deletion.
+ */
+internal fun cleanupTestMedia(resolver: ContentResolver, uri: android.net.Uri) {
+    when (ClipGallery.pending(resolver, uri)) {
+        true -> ClipGallery.deletePending(resolver, uri)
+        false -> resolver.delete(uri, null, null)
+        null -> Unit
     }
 }

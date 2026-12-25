@@ -93,6 +93,6 @@ jobs:
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Gradle/unit/lint/host MP4 успешно. Android emulator: $EMULATOR. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
           if [[ -d "$RUNNER_TEMP/klips-screenshots" ]]; then
             for image in "$RUNNER_TEMP"/klips-screenshots/*.png; do
-              if [[ -s "$image" ]]; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
+              if [[ -s "$image" ]] && python3 scripts/check-png.py "$image"; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
             done
           fi
