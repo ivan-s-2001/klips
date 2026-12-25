@@ -89,7 +89,10 @@ class PlayerNavigationTest {
                         if(actual==expected)return
                         SystemClock.sleep(100)
                     }
-                    assertEquals(expected,actual)
+                    var state=""
+                    scenario.onActivity { state=it.playbackStateForTest() }
+                    captureCandidateScreenshot("reels-$mode-playback-failure.png")
+                    assertEquals("Playback state after physical gesture: $state",expected,actual)
                 }
                 fun shell(command:String) {
                     ParcelFileDescriptor.AutoCloseInputStream(instr.uiAutomation.executeShellCommand(command)).use { it.readBytes() }

@@ -62,6 +62,7 @@ class PlayerActivity : ComponentActivity() {
     private var playbackError by mutableStateOf(false)
     internal val currentClipId: String? get() = selectedId
     internal val activeVideoView: VideoView? get() = videoView
+    internal fun playbackStateForTest(): String = "selected=$selectedId, resumed=$resumed, paused=$userPaused, error=$playbackError, view=${videoView!=null}, playing=${videoView?.isPlaying}, position=${videoView?.currentPosition}, duration=${videoView?.duration}, size=${videoView?.width}x${videoView?.height}"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +104,9 @@ class PlayerActivity : ComponentActivity() {
             savedPosition = runCatching { view.currentPosition }.getOrDefault(savedPosition)
             videoView = null
         }
+        // Obsolete surface callbacks must not poison the next page.
+        view.setOnPreparedListener(null)
+        view.setOnErrorListener(null)
         view.stopPlayback()
     }
 
@@ -158,10 +162,15 @@ class PlayerActivity : ComponentActivity() {
                 })
             }
         }) {
+            // The one native player belongs to the viewer, not a recycled
+            // lazy pager child. Drag pages are previews; after settling a new
+            // keyed native surface is created with the correct URI.
+            val settled=ready && !pager.isScrollInProgress && selectedId==row.id
+            if(settled)key(row.id){ ReelVideo(row) }
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { rows[it].id },
                 beyondViewportPageCount = 1) { page ->
                 val item = rows[page]
-                val active = ready && !pager.isScrollInProgress && page == pager.settledPage && selectedId == item.id
+                val active = settled && page == pager.settledPage
                 ReelPage(item, active)
             }
 
@@ -225,6 +234,39 @@ class PlayerActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun ReelVideo(row: ClipRecord) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val ratio = if(row.width>0 && row.height>0) row.width.toFloat()/row.height else 9f/16f
+            val fitted = if(maxWidth.value/maxHeight.value > ratio)
+                Modifier.height(maxHeight).width(maxHeight*ratio)
+                else Modifier.fillMaxWidth().height(maxWidth/ratio)
+            if(row.uri!=null&&!playbackError){
+                AndroidView(factory = { context ->
+                    VideoView(context).also { view ->
+                        videoView = view
+                        view.setOnPreparedListener { player ->
+                            if(videoView===view&&selectedId==row.id){
+                                player.isLooping = true
+                                if (savedPosition > 0) view.seekTo(savedPosition)
+                                if (resumed && !userPaused) view.start()
+                            }
+                        }
+                        view.setOnErrorListener { _,_,_ ->
+                            if(videoView===view&&selectedId==row.id)playbackError=true
+                            true
+                        }
+                        // Listeners must be installed before opening the URI.
+                        view.setVideoURI(Uri.parse(row.uri))
+                        // VideoView preserves target STARTED even before its
+                        // Surface is prepared, unless explicitly paused.
+                        if(resumed&&!userPaused)view.start()
+                    }
+                }, modifier=fitted, onReset = null, onRelease = ::releaseVideo)
+            } else Text("Видео недоступно",color=Color.White,style=Omb.text.body)
+        }
+    }
+
+    @Composable
     private fun ReelPage(row: ClipRecord, active: Boolean) {
         val preview by produceState<Preview?>(null,row.uri) {
             value = row.uri?.let { withContext(Dispatchers.IO) { GalleryPreviews.get(this@PlayerActivity,it) } }
@@ -234,21 +276,7 @@ class PlayerActivity : ComponentActivity() {
             val fitted = if(maxWidth.value/maxHeight.value > ratio)
                 Modifier.height(maxHeight).width(maxHeight*ratio)
                 else Modifier.fillMaxWidth().height(maxWidth/ratio)
-            if (active && row.uri != null && !playbackError) {
-                AndroidView(factory = { context ->
-                    VideoView(context).also { view ->
-                        videoView = view
-                        view.setVideoURI(Uri.parse(row.uri))
-                        view.setOnPreparedListener { player ->
-                            player.isLooping = true
-                            if (savedPosition > 0) view.seekTo(savedPosition)
-                            if (resumed && !userPaused && selectedId == row.id) view.start()
-                        }
-                        view.setOnErrorListener { _,_,_ -> playbackError=true;true }
-                    }
-                }, modifier=fitted, onReset = null, onRelease = ::releaseVideo)
-                // A Compose tap target coexists with the parent VerticalPager drag;
-                // native VideoView never intercepts the swipe or starts a second clip.
+            if(active) {
                 Box(Modifier.fillMaxSize().clickable(onClickLabel = if(userPaused) "Воспроизвести" else "Пауза") { togglePlayback() },
                     contentAlignment=Alignment.Center) {
                     if(userPaused) Box(Modifier.size(64.dp).background(Color.Black.copy(alpha=.6f),KlipsShapes.pill),
@@ -256,8 +284,6 @@ class PlayerActivity : ComponentActivity() {
                         Icon(painterResource(R.drawable.ic_play),contentDescription=null,tint=Color.White,modifier=Modifier.size(30.dp))
                     }
                 }
-            } else if (active && (playbackError || preview?.exists == false)) {
-                Text("Видео недоступно",color=Color.White,style=Omb.text.body)
             } else if (preview?.bitmap != null) {
                 Image(preview!!.bitmap!!.asImageBitmap(),contentDescription=null,modifier=fitted,contentScale=ContentScale.Fit)
             }
