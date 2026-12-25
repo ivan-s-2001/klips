@@ -1,0 +1,73 @@
+name: Клипс — проверка точного AndroidX graphics и Java исходников (метаданные)
+on:
+  push:
+    branches: [test/selfbuilt-arm64]
+    paths: [.github/workflows/selfbuilt-graphics-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/test/selfbuilt-arm64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch exact previously verified candidate metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set +x
+          rid=497386817
+          aid=940954253
+          sha=c907177984f578d75107249ca21a824f57ee8b47aaa3d8f5e952270319025f6b
+          gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$RUNNER_TEMP/graph-draft.json"
+          jq -e --arg digest "sha256:$sha" --argjson aid "$aid" '.draft == true and any(.assets[]; .id == $aid and .name == "JAVA-RUNTIME-GRAPH.json" and .size == 145366 and .digest == $digest)' "$RUNNER_TEMP/graph-draft.json"
+          curl --fail --silent --show-error --location --retry 1 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$RUNNER_TEMP/candidate-graph.json"
+          test "$(stat -c %s "$RUNNER_TEMP/candidate-graph.json")" = 145366
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/candidate-graph.json" | sha256sum -c -
+      - name: Verify primary artifact, source jars and exact release source tree
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          python3 scripts/review-selfbuilt-graphics-source.py "$RUNNER_TEMP/candidate-graph.json" "$RUNNER_TEMP/graphics-source-review"
+          (cd "$RUNNER_TEMP/graphics-source-review"; sha256sum * > SHA256SUMS)
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/graphics-source-review" -cf - . | gzip -n > "$RUNNER_TEMP/graphics-java-source-review.tar.gz"
+      - name: Preserve source-only evidence in INTERNAL draft
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set +x
+          tag="selfbuilt-graphics-source-review-$GITHUB_SHA"
+          response="$RUNNER_TEMP/graphics-draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Клипс — источники AndroidX graphics и Java (закрытая проверка)' \
+            -f 'body=Только исходники и метаданные публикации AndroidX graphics и Guava. Не APK, не утверждение полного corresponding source. Не публиковать.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response"
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$RUNNER_TEMP/graphics-java-source-review.tar.gz" "$RUNNER_TEMP/graphics-source-review/GRAPHICS-JAVA-SOURCE-REVIEW.json"; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/graphics-asset.json"
+            curl --fail-with-body --silent --show-error --retry 1 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset"
+            aid="$(jq -er '.id' "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response"
+            echo "INTERNAL GRAPHICS SOURCE DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done
+          jq -e '.draft == true and (.assets | length)==2' "$response"
