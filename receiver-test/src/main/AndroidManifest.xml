@@ -2,6 +2,7 @@
     <!-- Test receiver is a separate package and UID, never included in the shipped Klips APK.
          It requests no storage, internet, or media permissions. -->
     <application android:label="Klips test receiver" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".SendLinkActivity" android:exported="true"/>
         <activity android:name=".ReceiveVideoActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

@@ -51,7 +51,7 @@ internal object ClipEngine {
             try { init(context) } catch (e: Exception) { throw EngineFailure(e) }
             val validated = (parseSharedClip(record.link.url) as? LinkResult.Accepted)?.link
             require(validated == record.link)
-            val url = resolvePublicInstagramShare(record.link)
+            val url = resolvePublicShare(record.link)
             fun runDownload(progressive: Boolean) {
                 val request = YoutubeDLRequest(url)
                 formatOptions(record.quality, progressive).forEach { (key, value) ->
@@ -142,35 +142,6 @@ private fun canRetryProgressive(error: Throwable): Boolean {
     if (classifyError(error) in setOf(ClipError.AUTH_REQUIRED, ClipError.BLOCKED, ClipError.NETWORK)) return false
     return listOf("requested format", "format is not available", "ffmpeg", "postprocessing", "merge", "remux").any(detail::contains)
 }
-
-/** A public Instagram share redirect is a normal HTTPS URL resolution; no cookies, login,
- * authorization headers, alternate clients, tokens or access workarounds. */
-private fun resolvePublicInstagramShare(link: ClipLink): String {
-    if (link.platform != ClipPlatform.INSTAGRAM || !link.url.contains("/share/")) return link.url
-    var uri = java.net.URI(link.url)
-    repeat(4) {
-        if (uri.scheme != "https" || uri.host !in setOf("www.instagram.com", "instagram.com") || uri.userInfo != null || uri.port !in setOf(-1, 443))
-            throw PublicAccessFailure(ClipError.BLOCKED)
-        val connection = uri.toURL().openConnection() as java.net.HttpURLConnection
-        connection.instanceFollowRedirects = false
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 12_000
-        connection.readTimeout = 15_000
-        val code = try { connection.responseCode } catch (e: java.io.IOException) { connection.disconnect(); throw PublicAccessFailure(ClipError.NETWORK) }
-        val location = connection.getHeaderField("Location")
-        connection.disconnect()
-        if (code == 401) throw PublicAccessFailure(ClipError.AUTH_REQUIRED)
-        if (code == 403 || code == 451) throw PublicAccessFailure(ClipError.BLOCKED)
-        if (code !in 300..399 || location.isNullOrBlank()) throw PublicAccessFailure(ClipError.UNAVAILABLE)
-        uri = uri.resolve(location)
-        if (uri.path.orEmpty().contains("/accounts/login")) throw PublicAccessFailure(ClipError.AUTH_REQUIRED)
-        val resolved = parseSharedClip(uri.toString()) as? LinkResult.Accepted
-        if (resolved?.link?.platform == ClipPlatform.INSTAGRAM && !resolved.link.url.contains("/share/")) return resolved.link.url
-    }
-    throw PublicAccessFailure(ClipError.UNAVAILABLE)
-}
-
-internal class PublicAccessFailure(val reason: ClipError) : Exception()
 
 internal fun classifyError(error: Throwable): ClipError {
     if (error is EngineFailure) return ClipError.ENGINE

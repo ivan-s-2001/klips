@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -24,6 +23,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -101,6 +104,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val shared = if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain")
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty() else ""
+        enableEdgeToEdge()
         setContent {
             KlipsTheme {
                 ShareScreen(shared, close = ::finish, notifications = {
@@ -114,8 +118,6 @@ class ShareActivity : ComponentActivity() {
                 })
             }
         }
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-        window.setGravity(Gravity.BOTTOM)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 }
@@ -188,7 +190,8 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var text by rememberSaveable(initial) { mutableStateOf(initial.take(12000)) }
-    var quality by rememberSaveable { mutableStateOf(Quality.AUTO.name) }
+    var quality by rememberSaveable { mutableStateOf(context.getSharedPreferences("preferences", Context.MODE_PRIVATE).getString("download_quality", Quality.AUTO.name).orEmpty().takeIf { name -> Quality.entries.any { it.name == name } } ?: Quality.AUTO.name) }
+    var qualityExpanded by rememberSaveable { mutableStateOf(!share) }
     var agreed by rememberSaveable { mutableStateOf(hasConsent(context)) }
     var consentVisible by rememberSaveable { mutableStateOf(!hasConsent(context)) }
     var submitting by rememberSaveable { mutableStateOf(false) }
@@ -224,7 +227,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(link.platform.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(link.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Видео со звуком", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -237,10 +240,21 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
             }
             Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        Text("Качество", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (share) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Качество", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { qualityExpanded = !qualityExpanded }, enabled = !submitting) {
+                    Text(selectedQuality.label + if (qualityExpanded) "  −" else "  +")
+                }
+            }
+        } else Text("Качество", style = MaterialTheme.typography.labelLarge)
+        if (qualityExpanded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Quality.entries.forEach { option ->
-                FilterChip(selected = selectedQuality == option, onClick = { quality = option.name }, label = { Text(option.label) }, enabled = !submitting)
+                FilterChip(selected = selectedQuality == option, onClick = {
+                    quality = option.name
+                    context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().putString("download_quality", quality).apply()
+                    if (share) qualityExpanded = false
+                }, label = { Text(option.label) }, enabled = !submitting)
             }
         }
         if (consentVisible) {
@@ -269,7 +283,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 }
             },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)
-        ) { Text(if (submitting) "Добавляем…" else "Скачать видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        ) { Text(if (submitting) "Добавляем…" else if (share) "Скачать и поделиться" else "Скачать видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
 
     }
 }
@@ -278,6 +292,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
 private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> Unit) {
     val context = LocalContext.current
     val records = clips()
+    val scope = rememberCoroutineScope()
     var waitingId by rememberSaveable { mutableStateOf<String?>(null) }
     var autoOpen by rememberSaveable { mutableStateOf(true) }
     val owner = LocalLifecycleOwner.current
@@ -299,20 +314,58 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
             }
         }
     }
-    Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Header("Скачать и поделиться") }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(36.dp))
+                    Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
                 TextButton(onClick = close) { Text("Закрыть") }
             }
             if (waitingId == null) DownloadForm(shared, true, notifications) { waitingId = it }
             else if (row != null) {
-                ClipItem(row, compact = true, onOpen = { close() })
-                if (!row.state.terminal) Text("Можно закрыть: загрузка продолжится в фоне.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (row.state.terminal && row.state != ClipState.DONE) TextButton(onClick = {
-                    waitingId = null; autoOpen = true
-                }) { Text("Другая ссылка") }
+                val status = when (row.state) {
+                    ClipState.QUEUED -> "Подготовка"
+                    ClipState.ACTIVE -> if (row.progress >= 100) "Обработка видео и звука" else if (row.progress >= 0) "Загрузка · ${row.progress}%" else "Загрузка"
+                    ClipState.PUBLISHING -> "Сохраняем видео"
+                    ClipState.DONE -> if (row.silent) "Источник только без звука" else "Готово"
+                    ClipState.FAILED -> row.error?.label ?: "Не удалось скачать видео"
+                    ClipState.CANCELED -> "Отменено"
+                }
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(row.link.platform.label + " · " + row.quality.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(status, style = MaterialTheme.typography.bodyMedium, color = if (row.state == ClipState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!row.state.terminal) {
+                            if (row.progress !in 0..99 || row.state == ClipState.PUBLISHING) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            else LinearProgressIndicator(progress = { row.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                when (row.state) {
+                    ClipState.DONE -> Button(onClick = {
+                        if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) {
+                            ClipQueue.markShareOpened(context, row.id); close()
+                        } else Toast.makeText(context, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
+                        Text(if (row.silent) "Поделиться без звука" else "Поделиться")
+                    }
+                    ClipState.FAILED, ClipState.CANCELED -> {
+                        Button(onClick = {
+                            autoOpen = true
+                            scope.launch(Dispatchers.IO) { ClipQueue.retry(context, row.id) }
+                        }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text("Повторить") }
+                        TextButton(onClick = { waitingId = null; autoOpen = true }) { Text("Другая ссылка") }
+                    }
+                    else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Можно закрыть: продолжим в фоне.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } }) { Text("Отмена") }
+                    }
+                }
             } else LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
         }
     }
 }

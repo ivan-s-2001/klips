@@ -14,8 +14,8 @@
         android:theme="@style/Theme.Klips"
         android:usesCleartextTraffic="false">
         <activity android:name=".PlayerActivity" android:exported="false"/>
-        <activity android:name=".ShareResultActivity" android:exported="false" android:theme="@style/Theme.Klips.Share"/>
-        <activity android:name=".ShareActivity" android:label="@string/share_name" android:exported="true" android:theme="@style/Theme.Klips.Share">
+        <activity android:name=".ShareResultActivity" android:exported="false"/>
+        <activity android:name=".ShareActivity" android:label="@string/share_name" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

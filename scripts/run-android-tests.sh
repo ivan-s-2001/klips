@@ -35,4 +35,5 @@ images=("$screens"/*.png)
 if (( ${#images[@]} > 0 )); then
   if ! python3 scripts/check-png.py "${images[@]}"; then rm -f "${images[@]}"; fi
 fi
+if (( result == 0 )); then python3 scripts/print-android-results.py --require || exit 1; fi
 exit "$result"

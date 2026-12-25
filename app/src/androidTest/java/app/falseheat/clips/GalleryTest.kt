@@ -83,15 +83,67 @@ class GalleryTest {
     }
 
     @Test fun androidShareTargetLaunchesWithTextOnly() {
-        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").setClass(context, ShareActivity::class.java)
-            .putExtra(Intent.EXTRA_TEXT, "Смотри https://www.youtube.com/shorts/abcdefghijk?si=test")
-        ActivityScenario.launch<ShareActivity>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                val result = parseSharedClip(activity.intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()) as LinkResult.Accepted
-                assertEquals("https://www.youtube.com/watch?v=abcdefghijk", result.link.url)
-                assertFalse(activity.isFinishing)
+        val fixtures = listOf(
+            "Смотри https://www.youtube.com/shorts/abcdefghijk?si=test" to "https://www.youtube.com/watch?v=abcdefghijk",
+            "https://www.instagram.com/share/ExampleToken9" to "https://www.instagram.com/share/ExampleToken9",
+            "https://www.tiktok.com/t/ExampleToken9" to "https://www.tiktok.com/t/ExampleToken9/",
+            "https://www.facebook.com/share/r/ExampleToken9" to "https://www.facebook.com/share/r/ExampleToken9/"
+        )
+        fixtures.forEach { (text, expected) ->
+            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").setClass(context, ShareActivity::class.java)
+                .putExtra(Intent.EXTRA_TEXT, text)
+            ActivityScenario.launch<ShareActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    val result = parseSharedClip(activity.intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()) as LinkResult.Accepted
+                    assertEquals(expected, result.link.url)
+                    assertFalse(activity.isFinishing)
+                }
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                scenario.onActivity { activity ->
+                    assertFalse("Share target must be an ordinary opaque Activity", activity.window.isFloating)
+                    assertFalse("No emulator freeform window", activity.isInMultiWindowMode)
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        val bounds = activity.windowManager.maximumWindowMetrics.bounds
+                        val decor = activity.window.decorView
+                        assertTrue("Share decor width should fill the device", decor.width >= bounds.width() * 0.9f)
+                        assertTrue("Share decor height should fill the device", decor.height >= bounds.height() * 0.8f)
+                    }
+                }
+                if (expected.contains("instagram")) captureCandidateScreenshot("share-target.png")
             }
-            captureCandidateScreenshot("share-target.png")
+        }
+    }
+
+    @Test fun shareBackReturnsToIndependentSourceApp() {
+        val action = "app.falseheat.clips.receiver.BACK.${UUID.randomUUID()}"
+        val returned = CountDownLatch(1)
+        val response = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == action) returned.countDown()
+            }
+        }
+        ContextCompat.registerReceiver(context, response, IntentFilter(action), ContextCompat.RECEIVER_EXPORTED)
+        try {
+            val caller = Intent().setComponent(ComponentName("app.falseheat.clips.receiver", "app.falseheat.clips.receiver.SendLinkActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("responseAction", action)
+            context.startActivity(caller)
+            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+            var foreground = false
+            while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                val root = ui.rootInActiveWindow
+                if (root?.packageName?.toString() == context.packageName) {
+                    foreground = true
+                    break
+                }
+                android.os.SystemClock.sleep(150)
+            }
+            assertTrue("Source must launch Klips in foreground", foreground)
+            assertTrue(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            assertTrue("Back returns to independent source Activity", returned.await(10, TimeUnit.SECONDS))
+        } finally {
+            context.unregisterReceiver(response)
         }
     }
 

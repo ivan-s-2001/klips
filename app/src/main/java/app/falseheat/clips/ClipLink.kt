@@ -44,7 +44,7 @@ fun parseSharedClip(text: String?): LinkResult {
             ?.let { ClipLink("https://www.youtube.com/watch?v=$it", ClipPlatform.YOUTUBE) }
         "youtube.com", "www.youtube.com", "m.youtube.com" -> {
             val id = when {
-                parts.size == 2 && parts[0] == "shorts" -> parts[1]
+                parts.size == 2 && parts[0] in setOf("shorts", "live", "embed", "v") -> parts[1]
                 parts == listOf("watch") -> uri.rawQuery.orEmpty().split('&').filter { it.startsWith("v=") }
                     .singleOrNull()?.substringAfter('=')
                 else -> null
@@ -54,17 +54,41 @@ fun parseSharedClip(text: String?): LinkResult {
         "instagram.com", "www.instagram.com" -> when {
             parts.size == 2 && parts[0] in setOf("reel", "reels", "p") && instagramId.matches(parts[1]) ->
                 ClipLink("https://www.instagram.com/${if (parts[0] == "reels") "reel" else parts[0]}/${parts[1]}/", ClipPlatform.INSTAGRAM)
+            parts.size == 3 && parts[0].matches(Regex("[A-Za-z0-9._]{1,30}")) && parts[0] != "share" && parts[1] in setOf("p", "reel", "reels") && instagramId.matches(parts[2]) ->
+                ClipLink("https://www.instagram.com/${if (parts[1] == "reels") "reel" else parts[1]}/${parts[2]}/", ClipPlatform.INSTAGRAM)
+            parts.size == 2 && parts[0] == "share" && token.matches(parts[1]) ->
+                ClipLink("https://www.instagram.com/share/${parts[1]}", ClipPlatform.INSTAGRAM)
             parts.size == 3 && parts[0] == "share" && parts[1] in setOf("reel", "p") && token.matches(parts[2]) ->
                 ClipLink("https://www.instagram.com/share/${parts[1]}/${parts[2]}/", ClipPlatform.INSTAGRAM)
             else -> null
         }
-        "tiktok.com", "www.tiktok.com" -> if (parts.size == 3 && tiktokUser.matches(parts[0]) && parts[1] == "video" && digits.matches(parts[2]))
-            ClipLink("https://www.tiktok.com/${parts[0]}/video/${parts[2]}", ClipPlatform.TIKTOK) else null
+        "tiktok.com", "www.tiktok.com", "m.tiktok.com" -> when {
+            parts.size == 3 && tiktokUser.matches(parts[0]) && parts[1] == "video" && digits.matches(parts[2]) ->
+                ClipLink("https://www.tiktok.com/${parts[0]}/video/${parts[2]}", ClipPlatform.TIKTOK)
+            parts.size == 2 && parts[0] == "t" && token.matches(parts[1]) ->
+                ClipLink("https://www.tiktok.com/t/${parts[1]}/", ClipPlatform.TIKTOK)
+            parts.size == 3 && parts[0] == "share" && parts[1] == "video" && digits.matches(parts[2]) ->
+                ClipLink("https://www.tiktok.com/share/video/${parts[2]}", ClipPlatform.TIKTOK)
+            parts.size == 2 && parts[0] == "embed" && digits.matches(parts[1]) ->
+                ClipLink("https://www.tiktok.com/embed/${parts[1]}", ClipPlatform.TIKTOK)
+            else -> null
+        }
         "vm.tiktok.com", "vt.tiktok.com" -> parts.singleOrNull()?.takeIf(token::matches)
             ?.let { ClipLink("https://$host/$it/", ClipPlatform.TIKTOK) }
-        "facebook.com", "www.facebook.com", "m.facebook.com" -> when {
-            parts.size == 2 && parts[0] == "reel" && digits.matches(parts[1]) -> ClipLink("https://www.facebook.com/reel/${parts[1]}", ClipPlatform.FACEBOOK)
-            parts.size == 3 && parts[0] == "share" && parts[1] == "r" && token.matches(parts[2]) -> ClipLink("https://www.facebook.com/share/r/${parts[2]}/", ClipPlatform.FACEBOOK)
+        "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com" -> when {
+            parts.size == 2 && parts[0] == "reel" && digits.matches(parts[1]) ->
+                ClipLink("https://www.facebook.com/reel/${parts[1]}", ClipPlatform.FACEBOOK)
+            parts.size == 3 && parts[0] == "share" && parts[1] in setOf("r", "v") && token.matches(parts[2]) ->
+                ClipLink("https://www.facebook.com/share/${parts[1]}/${parts[2]}/", ClipPlatform.FACEBOOK)
+            parts.size == 2 && parts[0] == "share" && token.matches(parts[1]) ->
+                ClipLink("https://www.facebook.com/share/${parts[1]}/", ClipPlatform.FACEBOOK)
+            parts in listOf(listOf("watch"), listOf("video.php")) ->
+                uri.rawQuery.orEmpty().split('&').filter { it.startsWith("v=") }.singleOrNull()
+                    ?.substringAfter('=')?.takeIf(digits::matches)?.let { ClipLink("https://www.facebook.com/watch/?v=$it", ClipPlatform.FACEBOOK) }
+            parts.size == 2 && parts[0] == "videos" && digits.matches(parts[1]) ->
+                ClipLink("https://www.facebook.com/watch/?v=${parts[1]}", ClipPlatform.FACEBOOK)
+            parts.size == 3 && parts[0].matches(Regex("[A-Za-z0-9._-]{1,100}")) && parts[1] == "videos" && digits.matches(parts[2]) ->
+                ClipLink("https://www.facebook.com/watch/?v=${parts[2]}", ClipPlatform.FACEBOOK)
             else -> null
         }
         "fb.watch" -> parts.singleOrNull()?.takeIf(token::matches)?.let { ClipLink("https://fb.watch/$it/", ClipPlatform.FACEBOOK) }

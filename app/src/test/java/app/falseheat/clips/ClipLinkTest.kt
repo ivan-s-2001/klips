@@ -19,7 +19,7 @@ class ClipLinkTest {
     @Test fun rejectsNonVideoAndSpoofedInputs() {
         listOf("", "http://youtu.be/abcdefghijk", "https://youtube.com.evil.example/watch?v=abcdefghijk",
             "https://youtube.com@evil.example/watch?v=abcdefghijk", "https://music.youtube.com/watch?v=abcdefghijk",
-            "https://youtube.com/playlist?list=foo", "https://youtube.com/live/abcdefghijk", "https://www.instagram.com/account/",
+            "https://youtube.com/playlist?list=foo", "https://www.instagram.com/account/",
             "https://localhost/video.mp4", "file:///sdcard/video.mp4", "https://youtube.com:8080/watch?v=abcdefghijk",
             "https://youtube.com/watch?v=abcdefghijk&v=123456789ab", "https://www.tiktok.com/@abc"
         ).forEach { assertTrue(it, parseSharedClip(it) is LinkResult.Rejected) }

@@ -1,0 +1,39 @@
+package app.falseheat.clips.receiver;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.TextView;
+
+/** Independent synthetic source app for testing the Android share-task back stack. */
+public final class SendLinkActivity extends Activity {
+    private boolean sent;
+    private boolean paused;
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        TextView view = new TextView(this);
+        view.setText("Klips synthetic source");
+        setContentView(view);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (!sent) {
+            sent = true;
+            Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .setComponent(new ComponentName("app.falseheat.clips.debug", "app.falseheat.clips.ShareActivity"))
+                .putExtra(Intent.EXTRA_TEXT, "https://www.instagram.com/share/ExampleToken9");
+            startActivity(share); // no NEW_TASK: recipient is placed in this source task
+        } else if (paused) {
+            String action = getIntent().getStringExtra("responseAction");
+            if (action != null && action.startsWith("app.falseheat.clips.receiver.BACK.")) {
+                sendBroadcast(new Intent(action).setPackage("app.falseheat.clips.debug"));
+            }
+            finish();
+        }
+    }
+    @Override protected void onPause() {
+        super.onPause();
+        paused = true;
+    }
+}
