@@ -14,8 +14,10 @@ class WelcomeUiTest {
         val mode=InstrumentationRegistry.getArguments().getString("designMode","default")
         compose.onNodeWithTag("welcome-screen").assertExists()
         captureCandidateScreenshot("welcome-$mode.png")
-        compose.onNodeWithTag("welcome-done").performScrollTo().assertIsNotEnabled()
+        // Browse the visible horizontal shelf before scrolling the enclosing
+        // welcome page down to the consent and CTA.
         for(platform in ClipPlatform.entries)compose.onNodeWithText(platform.label,substring=false).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("welcome-done").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("welcome-rights").performScrollTo().assertIsOff()
         compose.onNodeWithTag("welcome-rights").performClick()
         compose.onNodeWithTag("welcome-done").performScrollTo().assertIsEnabled().performClick()

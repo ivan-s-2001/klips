@@ -3,6 +3,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
@@ -13,8 +14,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 
 @Composable
 internal fun CobaltSettingsGroup(){
@@ -34,11 +37,12 @@ internal fun CobaltSettingsGroup(){
         var authorized by rememberSaveable{mutableStateOf(false)}
         var failed by remember{mutableStateOf(false)}
         val parsed=CobaltEndpoint.parse(address)
+        val keyboard=LocalSoftwareKeyboardController.current
         AlertDialog(onDismissRequest={editing=false},title={Text("Мой сервер Cobalt",style=Omb.text.barTitle)},
-            text={Column(Modifier.verticalScroll(rememberScrollState()).imePadding(),verticalArrangement=Arrangement.spacedBy(KlipsSpace.smallGap)){
+            text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(KlipsSpace.smallGap)){
                 Text("Необязательно. Ссылка передаётся только указанному HTTPS-серверу.",style=Omb.text.rowSub)
                 TextField(value=address,onValueChange={address=it.take(512);failed=false},singleLine=true,
-                    label={Text("Адрес HTTPS")},placeholder={Text("https://cobalt.example.com/")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),
+                    label={Text("Адрес HTTPS")},placeholder={Text("https://cobalt.example.com/")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={keyboard?.hide()}),
                     colors=klipsFilledFieldColors(),shape=KlipsShapes.inner,modifier=Modifier.fillMaxWidth().testTag("cobalt-endpoint"))
                 if(address.isNotBlank()&&parsed==null)Text("Нужен адрес своего HTTPS-сервера. Публичный Cobalt API не используется.",style=Omb.text.rowSub,color=Omb.colors.error)
                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=authorized,onCheckedChange={authorized=it},modifier=Modifier.testTag("cobalt-authorized"))
