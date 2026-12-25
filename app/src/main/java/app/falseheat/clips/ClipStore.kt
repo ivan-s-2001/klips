@@ -99,6 +99,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         val now = System.currentTimeMillis()
         db.beginTransaction()
         try {
+            val activity = maxOf(now,db.rawQuery("SELECT COALESCE(MAX(activity_at),0) FROM clips",null).use{it.moveToFirst();it.getLong(0)}+1)
             val matches = db.rawQuery(
                 "SELECT * FROM clips WHERE (media_key=? OR id=(SELECT clip_id FROM clip_aliases WHERE media_key=?)) AND redirect_to IS NULL ORDER BY activity_at DESC,id DESC",
                 arrayOf(key,key)
@@ -112,12 +113,12 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
                 db.insertOrThrow("clips", null, ContentValues().apply {
                     put("id", id); put("url", link.url); put("platform", link.platform.name); put("quality", quality.name)
                     put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now)
-                    put("activity_at",now); put("media_key",key); put("share_pending", if (sharePending) 1 else 0)
+                    put("activity_at",activity); put("media_key",key); put("share_pending", if (sharePending) 1 else 0)
                     put("cobalt_endpoint",cobaltEndpoint.orEmpty())
                 })
             } else {
                 val values = ContentValues().apply {
-                    put("activity_at", now); put("updated", now)
+                    put("activity_at", activity); put("updated", now)
                     if (sharePending) put("share_pending",1)
                     if (done == null && busy == null) {
                         put("state",ClipState.QUEUED.name); put("progress",-1); putNull("error"); putNull("uri")
@@ -246,12 +247,14 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
 
     @Synchronized fun retry(id: String): Boolean = retryRouted(id,null)
 
-    @Synchronized fun retryRouted(id: String, cobaltEndpoint: String?): Boolean = mutate(id, setOf(ClipState.FAILED, ClipState.CANCELED), ContentValues().apply {
+    @Synchronized fun retryRouted(id: String, cobaltEndpoint: String?): Boolean {
+        if(find(id)?.redirectTo!=null)return false
+        return mutate(id, setOf(ClipState.FAILED, ClipState.CANCELED), ContentValues().apply {
         put("state", ClipState.QUEUED.name); put("progress", -1); putNull("error"); putNull("uri"); putNull("file_name"); put("silent", 0)
-        put("share_pending", 1)
         require(cobaltEndpoint==null||CobaltEndpoint.parse(cobaltEndpoint)?.value==cobaltEndpoint)
         put("cobalt_endpoint",cobaltEndpoint.orEmpty())
     })
+    }
 
     /** Claim automatic or notification-driven share exactly once across Activities.
      * Explicit user-selected gallery share remains available independently.
