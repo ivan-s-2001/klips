@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -112,7 +113,7 @@ class LibraryUiTest {
 
     @Test fun settingsShowsOpenSourceLicenseText() {
         compose.onNodeWithText("Настройки").performClick()
-        compose.onNodeWithText("Лицензии открытого ПО").performClick()
+        compose.onNodeWithText("Лицензии открытого ПО").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Лицензия Клипса").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Лицензия Клипса").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("GNU GENERAL PUBLIC LICENSE", substring = true).fetchSemanticsNodes().isNotEmpty() }
