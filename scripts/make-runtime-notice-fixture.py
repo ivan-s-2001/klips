@@ -57,7 +57,7 @@ tasks.register('verifyFixture') {
             assert row.notices.size()==2
             row.notices.each { n ->
                 def f=new File(directory,n.asset)
-                assert f.isFile() and f.length()==n.size
+                assert f.isFile() && f.length()==n.size
                 assert MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()==n.sha256
                 assert f.text.startsWith('Synthetic '+v+' source ')
             }
