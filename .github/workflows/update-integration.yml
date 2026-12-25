@@ -1,11 +1,14 @@
 name: Проверка обновления APK с сохранением данных
 on:
   workflow_dispatch:
+  push:
+    branches: [test/stable-upgrade]
+    paths: ['.github/workflows/update-integration.yml']
 permissions:
   contents: read
 jobs:
   update:
-    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/main'
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/test/stable-upgrade'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
