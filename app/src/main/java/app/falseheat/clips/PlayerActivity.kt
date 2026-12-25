@@ -136,7 +136,7 @@ class PlayerActivity : ComponentActivity() {
     private fun releaseVideo(view: VideoView) {
         if (videoView === view) {
             savedPosition = displayedPosition()
-            preparedPlayer?.setOnSeekCompleteListener(null)
+            runCatching { preparedPlayer?.setOnSeekCompleteListener(null) }
             preparedPlayer = null
             pendingSeekPosition = null
             appliedMute = null

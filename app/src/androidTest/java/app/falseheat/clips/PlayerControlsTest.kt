@@ -201,6 +201,8 @@ class PlayerControlsTest {
                     assertFalse("Rotated decoder did not leave older one playing",previous?.isPlaying==true)
                     captureCandidateScreenshot("reels-controls-rotated.png")
                     scenario.onActivity { it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+                    waitState("Initial viewport restored") { it.resources.configuration.orientation==orientation && it.currentClipId==second }
+                    waitRate(1.5f)
                 }
                 tap("Включить звук")
                 waitState("Sound restored on active decoder"){ it.appliedMuteForTest==false }
