@@ -70,6 +70,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
         with:
           cache-read-only: true
+      - name: Prove late Gradle variant classpath and exact notices in offline fixture
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/klips-late-gradle-fixture"
+          python3 scripts/make-runtime-notice-fixture.py "$fixture"
+          KLIPS_RUNTIME_NOTICE_SCRIPT="$GITHUB_WORKSPACE/gradle/runtime-notices.gradle" ./gradlew --no-configuration-cache --offline -p "$fixture" verifyFixture
+          for variant in debug release; do
+            python3 scripts/verify-runtime-notice-assets.py "$fixture/$variant-graph.json" "$fixture/build/generated/runtime-notice-assets/$variant"
+          done
+          variant=debug
+          asset="$(jq -er '.artifacts[0].notices[0].asset' "$fixture/build/generated/runtime-notice-assets/$variant/licenses/runtime/RUNTIME-NOTICE-INDEX.json")"
+          [[ "$asset" == licenses/runtime/* ]]
+          printf 'deliberately tampered synthetic notice\n' > "$fixture/build/generated/runtime-notice-assets/$variant/$asset"
+          if python3 scripts/verify-runtime-notice-assets.py "$fixture/$variant-graph.json" "$fixture/build/generated/runtime-notice-assets/$variant"; then echo 'Tamper accepted'; exit 1; else echo 'TAMPER REJECTED'; fi
       - name: Exact releaseRuntimeClasspath source and embedded notices (no stable APK)
         id: license
         timeout-minutes: 8

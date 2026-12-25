@@ -27,7 +27,9 @@ def noticeName = { String path ->
 def android = extensions.getByName('android')
 ['debug','release'].each { variant ->
     def variantName=variant.capitalize()
-    def cfg=configurations.named(variant+'RuntimeClasspath')
+    // AGP creates variant RuntimeClasspath configurations after script evaluation.
+    // Resolve only when Gradle realizes task inputs, never during configuration.
+    def cfg=providers.provider { configurations.getByName(variant+'RuntimeClasspath') }
     def target=layout.buildDirectory.dir("generated/runtime-notice-assets/"+variant)
     def collectTask=tasks.register("prepare"+variantName+"RuntimeNotices") {
         inputs.files(cfg)
