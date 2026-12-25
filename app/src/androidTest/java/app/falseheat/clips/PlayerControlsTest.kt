@@ -58,7 +58,11 @@ class PlayerControlsTest {
             }
             val first=records.last().first
             val second=records.first().first
-            ActivityScenario.launch<PlayerActivity>(Intent(ctx,PlayerActivity::class.java).putExtra("id",first)).use { scenario ->
+            // Isolate the two generated records in a deterministic actual viewer filter.
+            val query="Тест управления"
+            assertEquals(listOf(first,second),filteredGalleryVideos(store.all(),query,VideoSort.NEWEST,GalleryFilter.ALL).map{it.id})
+            ActivityScenario.launch<PlayerActivity>(Intent(ctx,PlayerActivity::class.java).putExtra("id",first)
+                .putExtra("query",query).putExtra("sort",VideoSort.NEWEST.name)).use { scenario ->
                 val ui=instr.uiAutomation
                 ui.serviceInfo=ui.serviceInfo.apply {
                     flags=flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
@@ -205,7 +209,22 @@ class PlayerControlsTest {
                 waitRate(1.5f)
                 var previous:VideoView?=null
                 scenario.onActivity { previous=it.activeVideoView }
-                shell("input swipe ${(w*.45).toInt()} ${(h*.73).toInt()} ${(w*.45).toInt()} ${(h*.24).toInt()} 300")
+                // The new footer is taller than the former navigation-only viewer.
+                // Measure the actual header/footer before dragging, especially at
+                // 1.5x font and landscape. Never begin a page drag on the scrubber.
+                val header=Rect().also{find("Скорость воспроизведения").getBoundsInScreen(it)}
+                val footerTitle=nodeTree().firstOrNull{it.isVisibleToUser&&it.text?.toString()=="Тест управления 1"}
+                val footer=Rect().also{requireNotNull(footerTitle){"Visible actual title missing"}.getBoundsInScreen(it)}
+                val freshScrub=Rect().also{find("Перемотка видео").getBoundsInScreen(it)}
+                val top=header.bottom+12
+                val bottom=minOf(footer.top,freshScrub.top)-16
+                val distance=bottom-top
+                assertTrue("Safe video gesture area header=$header footer=$footer scrub=$freshScrub viewport=${w}x$h",distance>h*.25f)
+                val x=(w*.45f).toInt()
+                val y1=bottom-(distance*.08f).toInt()
+                val y2=top+(distance*.08f).toInt()
+                android.util.Log.i("KlipsControls","Physical page drag first=$first second=$second from=$x,$y1 to=$x,$y2 header=$header footer=$footer scrub=$freshScrub")
+                shell("input swipe $x $y1 $x $y2 220")
                 waitState("Vertical swipe chooses next recorded clip") { it.currentClipId==second }
                 waitRate(1.5f)
                 waitState("Mute applied before new decoder plays"){ it.appliedMuteForTest==true }
