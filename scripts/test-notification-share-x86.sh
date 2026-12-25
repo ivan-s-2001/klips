@@ -40,8 +40,11 @@ if adb shell pm path app.falseheat.clips.x86audit | tr -d '\r' | grep -Fq 'base.
 fi
 echo 'Disposable x86 audit package removed; AGP will install app and instrumentation together'
 # UTP installs exact built APK and actual instrumentation result must include all expected cases.
-./gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.falseheat.clips.EngineRuntimeTest,app.falseheat.clips.GalleryTest,app.falseheat.clips.LibraryUiTest
-python3 scripts/print-android-results.py --require
+base=0
+./gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.falseheat.clips.EngineRuntimeTest,app.falseheat.clips.GalleryTest,app.falseheat.clips.LibraryUiTest || base=$?
+python3 scripts/print-android-results.py --require || base=1
+adb logcat -d -s KlipsSourceBackTest:E > "$RUNNER_TEMP/SOURCE-BACK-DIAGNOSTIC.txt" || true
+echo "BASE_ANDROID_EXIT=$base"
 # Second suite is separate: grant permission only to the disposable emulator app.
 # Never alter any user device or stable package.
 test "$(adb get-serialno | tr -d '\r')" = emulator-5554
@@ -76,4 +79,7 @@ if p.is_file() and p.stat().st_size>=100 and p.read_bytes()[:8]==b'\x89PNG\r\n\x
     pathlib.Path(sys.argv[2]).write_bytes(p.read_bytes())
 PY
 done
-python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json"
+notification=0
+python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json" || notification=$?
+echo "BASE_ANDROID_EXIT=$base NOTIFICATION_TEST_EXIT=$notification"
+test "$base" = 0 && test "$notification" = 0

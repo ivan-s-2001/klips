@@ -1,4 +1,4 @@
-name: Клипс — DS screenshots and serial foreground notification progress
+name: Клипс — independent Android suites, physical Back and DS screenshots
 on:
   push:
     branches: [test/omb-design-x86]
@@ -187,7 +187,7 @@ jobs:
           if [[ -f "$RUNNER_TEMP/X86-APK-STATIC-REVIEW.json" ]]; then cp "$RUNNER_TEMP/X86-APK-STATIC-REVIEW.json" "$dir/"; fi
           if [[ -f "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" ]]; then cp "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$dir/"; fi
           if [[ -f "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json" ]]; then cp "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json" "$dir/"; fi
-          for file in NOTIFICATION-DIAGNOSTIC.txt notification-debug.png omb-design-default.txt omb-design-small.txt; do if [[ -s "$RUNNER_TEMP/$file" ]]; then cp "$RUNNER_TEMP/$file" "$dir/"; fi; done
+          for file in SOURCE-BACK-DIAGNOSTIC.txt NOTIFICATION-DIAGNOSTIC.txt notification-debug.png omb-design-default.txt omb-design-small.txt; do if [[ -s "$RUNNER_TEMP/$file" ]]; then cp "$RUNNER_TEMP/$file" "$dir/"; fi; done
           if [[ -d "$RUNNER_TEMP/omb-design-screens" ]]; then
             for file in "$RUNNER_TEMP/omb-design-screens/"*.png; do
               [[ -f "$file" ]] || continue

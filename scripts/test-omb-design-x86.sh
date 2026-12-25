@@ -4,6 +4,11 @@ set -euo pipefail
 export LC_ALL=C
 test "$(adb get-serialno | tr -d '\r')" = emulator-5554
 test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+# AGP can uninstall app/test on a failed suite. Install exact same built
+# pair independently for responsive UI testing, and verify instrumentation exists.
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell pm list instrumentation | grep -F 'app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner'
 mkdir -p "$RUNNER_TEMP/omb-design-screens"
 restore() {
   adb shell wm size reset || true
