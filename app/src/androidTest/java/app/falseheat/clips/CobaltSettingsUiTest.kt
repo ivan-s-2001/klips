@@ -19,7 +19,7 @@ class CobaltSettingsUiTest{
         compose.onNodeWithTag("cobalt-endpoint").performTextReplacement("https://owner.example.test/")
         compose.onNodeWithText("Подключить").assertIsEnabled().performClick()
         assertEquals("https://owner.example.test/",CobaltPrefs.selected(ctx)?.value)
-        compose.onNodeWithText("Свой Cobalt").assertExists();captureCandidateScreenshot("cobalt-settings.png")
+        compose.onNodeWithText("Свой Cobalt").assertExists();captureCandidateScreenshot("cobalt-settings-"+androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("designMode","default")+".png")
         compose.onNodeWithTag("cobalt-configure").performClick()
         compose.onNodeWithText("Встроенный",substring=false).performClick()
         assertNull(CobaltPrefs.selected(ctx))

@@ -1,5 +1,7 @@
 package app.falseheat.clips
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -33,7 +35,7 @@ internal fun CobaltSettingsGroup(){
         var failed by remember{mutableStateOf(false)}
         val parsed=CobaltEndpoint.parse(address)
         AlertDialog(onDismissRequest={editing=false},title={Text("Мой сервер Cobalt",style=Omb.text.barTitle)},
-            text={Column(verticalArrangement=Arrangement.spacedBy(KlipsSpace.smallGap)){
+            text={Column(Modifier.verticalScroll(rememberScrollState()).imePadding(),verticalArrangement=Arrangement.spacedBy(KlipsSpace.smallGap)){
                 Text("Необязательно. Ссылка передаётся только указанному HTTPS-серверу.",style=Omb.text.rowSub)
                 TextField(value=address,onValueChange={address=it.take(512);failed=false},singleLine=true,
                     label={Text("Адрес HTTPS")},placeholder={Text("https://cobalt.example.com/")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),
