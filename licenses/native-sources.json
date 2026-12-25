@@ -697,12 +697,22 @@
       "repository": "https://github.com/yt-dlp/ejs",
       "tag": "0.9.0",
       "commit": "5af8de3bb853104ef77f0718d3f08cd75e7735f6"
+    },
+    {
+      "repository": "https://github.com/yt-dlp/ejs",
+      "tag": "0.3.1",
+      "commit": "4b4ac2b896d32e7f74e9135e1c35cbf6f0739a4c"
+    },
+    {
+      "repository": "https://github.com/meriyah/meriyah",
+      "tag": "v6.1.4",
+      "commit": "abbbfe0c4e4d52649716028a4416bd0fe6644e57"
     }
   ],
   "unresolved": [
     "Exact original native build provenance not attested by upstream",
     "NDK libc++ corresponding sources and build scripts must be mapped",
-    "Python wheel source correspondence and native package inventory remain to be verified; bundled zipapp JavaScript inventory is now established.",
+    "Python package versions and pure-Python init source hashes verified across all 3 ABIs; exact native PyCryptodome build inputs and old zipapp lazy-build workflow remain to be confirmed.",
     "All third-party notice files must be included with distributed binary"
   ],
   "zipapp": {
@@ -734,5 +744,64 @@
         "source": "https://github.com/meriyah/meriyah/tree/1029b9b038b6459e217ec5d25e62b07296230cee"
       }
     ]
+  },
+  "mavenBinaryAudit": {
+    "libraryAarSha256": "579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef",
+    "ffmpegAarSha256": "0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49",
+    "shippingAbis": {
+      "arm64-v8a": {
+        "libpython.so": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",
+        "libpython.zip.so": "7edecb6c9bd3a94456168d44911d8aea9f917bedef90c320a29500d92ac3eb62",
+        "libqjs.so": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc",
+        "libffmpeg.so": "1b8d5c371ea79e6e7a1930b31f2ad6a2731e48d75ceddc9c36dffda6e0092401",
+        "libffmpeg.zip.so": "4664a895283f9f31786be39b0c484c1f96631f02c7c7f9c70a4a4a2da324a092",
+        "libffprobe.so": "a4d4a6d1562aa87934e99ee1a43f8090ec1040659cedb667d6edf3aa08408c5e",
+        "pythonSitePackages": [
+          "Cryptodome",
+          "mutagen"
+        ],
+        "mutagenInitMatchesSourceGitBlob": "4236d84d989a21c4067805686ceff45f73d161de",
+        "cryptodomeInitMatchesSourceGitBlob": "1fc2db90163c1b938d99bfb7a65d42d15fbce47a",
+        "quickjsVersionMarker": "2025-04-26"
+      },
+      "armeabi-v7a": {
+        "libpython.so": "33fb8c0fd0a6c2b0d8178f68c05c4d62e09d30d49455ec65ce3a4edb52fa74d0",
+        "libpython.zip.so": "4d860f1434442c69f128279705806916def2b323d1b43b7fa6ada7dfab0a0571",
+        "libqjs.so": "f0358430cd1377d77bc44378ce7223418648d4ad3986fc750477127bc220d9ab",
+        "libffmpeg.so": "3d6207c6dd682b080d8784b627a7b2aeb034dba854dc24685517747eddc2e231",
+        "libffmpeg.zip.so": "5b4a436358e28fc0f0788f5f917dcce9d35c0107b7454ca78dda3191e6dc120c",
+        "libffprobe.so": "dcf506cb00e210753afd67c0a9129328f84bdd2fe74b3afc18d986f67da9036f",
+        "pythonSitePackages": [
+          "Cryptodome",
+          "mutagen"
+        ],
+        "mutagenInitMatchesSourceGitBlob": "4236d84d989a21c4067805686ceff45f73d161de",
+        "cryptodomeInitMatchesSourceGitBlob": "1fc2db90163c1b938d99bfb7a65d42d15fbce47a",
+        "quickjsVersionMarker": "2025-04-26"
+      },
+      "x86_64": {
+        "libpython.so": "894dd7e4f8dcc47dd8e87b5d2696e0e6eb03d125683e8b81475682fb8f619e87",
+        "libpython.zip.so": "27caa316e09681ada860fdb6b35c1914e541e266e674141361758ac127fe2f15",
+        "libqjs.so": "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487",
+        "libffmpeg.so": "37418c3df1dcf7303fc5b9ec30e6c615dc85110893b57cb070771b19349c55b7",
+        "libffmpeg.zip.so": "79a442979bfc0363fcdd7e47f75daf022891e84fc01f3fdd866af785d22321ef",
+        "libffprobe.so": "5ca32e9d8514ed21a63510a3cba268db1e2c43ad13fb39e895a32e23127734f2",
+        "pythonSitePackages": [
+          "Cryptodome",
+          "mutagen"
+        ],
+        "mutagenInitMatchesSourceGitBlob": "4236d84d989a21c4067805686ceff45f73d161de",
+        "cryptodomeInitMatchesSourceGitBlob": "1fc2db90163c1b938d99bfb7a65d42d15fbce47a",
+        "quickjsVersionMarker": "2025-04-26"
+      }
+    },
+    "dormantRawYtdlp": {
+      "sha256": "89a0d9058ea9018e380b7771898ff46e393a1986dcd13fef331693c87ce1fca4",
+      "version": "2025.11.12",
+      "releaseGitHeadReported": "335653be82d5ef999cfc2879d005397402eebec1",
+      "ejsVersion": "0.3.1",
+      "astringVersion": "1.9.0",
+      "meriyahVersion": "6.1.4"
+    }
   }
 }

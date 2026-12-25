@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -48,18 +50,37 @@ internal object ClipGallery {
         } ?: throw java.io.IOException("Gallery write failed")
     }
 
+    private fun pendingArgs() = Bundle().apply {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+    }
+
+    /** Android 11+ excludes pending media from default operations; Android 10 uses URI inclusion. */
+    @Suppress("DEPRECATION")
+    private fun includePending(uri: Uri): Uri =
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) MediaStore.setIncludePending(uri) else uri
+
     fun publish(resolver: ContentResolver, uri: Uri) {
-        if (resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null) != 1) throw java.io.IOException("Gallery publication failed")
+        val values = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+        val count = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            resolver.update(uri, values, pendingArgs())
+        else resolver.update(includePending(uri), values, null, null)
+        if (count != 1) throw java.io.IOException("Gallery publication failed")
     }
 
     fun pending(resolver: ContentResolver, uri: Uri): Boolean? = runCatching {
-        resolver.query(uri, arrayOf(MediaStore.Video.Media.IS_PENDING), null, null, null)?.use {
+        resolver.query(includePending(uri), arrayOf(MediaStore.Video.Media.IS_PENDING), pendingArgs(), null)?.use {
             if (it.moveToFirst()) it.getInt(0) != 0 else null
         }
     }.getOrNull()
 
     fun deletePending(resolver: ContentResolver, uri: Uri) {
-        if (pending(resolver, uri) == true) runCatching { resolver.delete(uri, null, null) }
+        if (pending(resolver, uri) == true) runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val match = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY) }
+                resolver.delete(uri, match)
+            } else resolver.delete(includePending(uri), "${MediaStore.Video.Media.IS_PENDING}=1", null)
+        }
     }
 
     fun viewIntent(uri: Uri): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4")

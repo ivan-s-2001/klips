@@ -75,14 +75,11 @@ jobs:
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: |
-            ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
-            mkdir -p "$RUNNER_TEMP/klips-screenshots"
-            for name in gallery.png add-link.png share-target.png; do adb exec-out run-as app.falseheat.clips.debug cat "files/$name" > "$RUNNER_TEMP/klips-screenshots/$name" || rm -f "$RUNNER_TEMP/klips-screenshots/$name"; done
+          script: bash scripts/run-android-tests.sh
       - name: Отчёт тестирования
         if: always()
         run: |
-          find app/build/outputs/androidTest-results/connected -name 'TEST-*.xml' -exec grep -oE '<testsuite[^>]+>' {} \; || true
+          python3 scripts/print-android-results.py
       - name: Обновить отчёт закрытого черновика
         if: always() && steps.candidate.conclusion == 'success'
         env:
@@ -94,7 +91,7 @@ jobs:
           tag="candidate-$GITHUB_SHA"
           [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Gradle/unit/lint/host MP4 успешно. Android emulator: $EMULATOR. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
-          if [[ "$EMULATOR" == "success" ]]; then
+          if [[ -d "$RUNNER_TEMP/klips-screenshots" ]]; then
             for image in "$RUNNER_TEMP"/klips-screenshots/*.png; do
               if [[ -s "$image" ]]; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
             done

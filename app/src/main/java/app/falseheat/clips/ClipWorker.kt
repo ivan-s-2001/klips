@@ -51,6 +51,7 @@ internal object ClipQueue {
     }
 
     suspend fun recover(context: Context) = withContext(Dispatchers.IO) {
+        if (!hasConsent(context)) return@withContext
         ClipStore.get(context).all().filter { !it.state.terminal }.forEach { enqueue(context, it.id) }
     }
 

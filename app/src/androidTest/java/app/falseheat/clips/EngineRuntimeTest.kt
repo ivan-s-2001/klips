@@ -50,7 +50,7 @@ class EngineRuntimeTest {
                         if (fixture == null) {
                             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                         } else {
-                            val mime = if (path?.endsWith(".mpd") == true) "application/dash+xml" else "video/mp4"
+                            val mime = if (path.endsWith(".mpd")) "application/dash+xml" else "video/mp4"
                             out.write("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Length: ${fixture.size}\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                             if (!first.startsWith("HEAD ")) out.write(fixture)
                         }
