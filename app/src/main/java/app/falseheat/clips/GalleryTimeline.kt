@@ -34,3 +34,18 @@ internal fun galleryAnchorIndex(sections:List<GallerySection>,id:String):Int?{
     }
     return null
 }
+
+/** Stable grid key index, including chronological headers, for density changes. */
+internal fun galleryKeyIndex(sections:List<GallerySection>,key:String):Int?{
+    var offset=0
+    for(section in sections){
+        if(section.label!=null){
+            if(key=="date-${section.key}")return offset
+            offset++
+        }
+        val index=section.records.indexOfFirst{it.id==key}
+        if(index>=0)return offset+index
+        offset+=section.records.size
+    }
+    return null
+}

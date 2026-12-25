@@ -16,13 +16,17 @@ class CobaltStoreTest {
         val local=store.createRouted(link,Quality.AUTO,cobaltEndpoint=null)
         assertTrue(CobaltPrefs.save(ctx,endpoint,true))
         val remote=store.createRouted(link,Quality.AUTO,cobaltEndpoint=CobaltPrefs.selected(ctx)?.value)
+        val ids=mutableListOf(local)
         try{
             assertEquals(local,remote);assertEquals(remote,store.createRouted(link,Quality.HD,cobaltEndpoint=endpoint.value))
             store.close();assertNull(store.find(local)?.cobaltEndpoint)
-            assertTrue(store.cancel(remote));assertTrue(store.retryRouted(remote,cobaltEndpoint=endpoint.value))
-            store.close();assertEquals(endpoint.value,store.find(remote)?.cobaltEndpoint)
-            CobaltPrefs.disable(ctx);assertNull(CobaltPrefs.selected(ctx));assertEquals(endpoint.value,store.find(remote)?.cobaltEndpoint)
-            assertTrue(store.cancel(remote));assertTrue(store.retryRouted(remote,cobaltEndpoint=null));assertNull(store.find(remote)?.cobaltEndpoint)
-        }finally{CobaltPrefs.disable(ctx);listOf(local,remote).forEach{id->store.find(id)?.let{if(!it.state.terminal)store.cancel(id);store.forget(id)}}}
+            assertTrue(store.cancel(remote))
+            val fresh=requireNotNull(store.retryFresh(remote,endpoint.value));ids+=fresh;assertNotEquals(remote,fresh)
+            store.close();assertEquals(endpoint.value,store.effective(remote)?.cobaltEndpoint)
+            CobaltPrefs.disable(ctx);assertNull(CobaltPrefs.selected(ctx));assertEquals(endpoint.value,store.find(fresh)?.cobaltEndpoint)
+            assertTrue(store.cancel(fresh))
+            val next=requireNotNull(store.retryFresh(fresh,null));ids+=next;assertNotEquals(fresh,next)
+            assertNull(store.effective(remote)?.cobaltEndpoint)
+        }finally{CobaltPrefs.disable(ctx);ids.forEach{id->store.find(id)?.let{if(!it.state.terminal)store.cancel(id);store.forget(id)}}}
     }
 }

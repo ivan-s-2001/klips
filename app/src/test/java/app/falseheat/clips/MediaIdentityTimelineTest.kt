@@ -23,6 +23,10 @@ class MediaIdentityTimelineTest{
         assertEquals(listOf("2027","2026"),timelinePeriods(rows,TimelineLevel.YEARS,zone).map{it.key})
         assertEquals(listOf("2027-01","2026-12","2026-11"),timelinePeriods(rows,TimelineLevel.MONTHS,zone).map{it.key})
         assertEquals(listOf("a","b","c"),timelinePeriods(rows,TimelineLevel.ALL,zone).map{it.anchorId})
-        assertEquals(3,galleryAnchorIndex(gallerySections(rows,VideoSort.NEWEST,zone,java.time.LocalDate.of(2027,1,1)),"b"))
+        val sections=gallerySections(rows,VideoSort.NEWEST,zone,java.time.LocalDate.of(2027,1,1))
+        assertEquals(3,galleryAnchorIndex(sections,"b"))
+        assertEquals(2,galleryKeyIndex(sections,"date-2026-12-31"))
+        assertEquals(3,galleryKeyIndex(sections,"b"))
+        assertNull(galleryKeyIndex(sections,"missing"))
     }
 }

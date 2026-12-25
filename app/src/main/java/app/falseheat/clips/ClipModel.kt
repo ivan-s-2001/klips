@@ -83,7 +83,7 @@ enum class VideoSort(val label: String) { NEWEST("Сначала новые"), O
 
 fun libraryVideos(records: List<ClipRecord>, query: String, sort: VideoSort): List<ClipRecord> {
     val q = query.trim().lowercase(java.util.Locale.ROOT)
-    val visible = records.filter { it.state == ClipState.DONE && it.uri != null &&
+    val visible = records.filter { it.redirectTo == null && it.state == ClipState.DONE && it.uri != null &&
         (q.isEmpty() || listOf(it.displayTitle, it.link.platform.label, it.link.url).any { value -> value.lowercase(java.util.Locale.ROOT).contains(q) }) }
     return when (sort) {
         VideoSort.NEWEST -> visible.sortedWith(compareByDescending<ClipRecord> { it.activityAt }.thenByDescending { it.id })

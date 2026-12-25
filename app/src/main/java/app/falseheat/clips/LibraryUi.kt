@@ -136,6 +136,8 @@ internal fun LibraryHome(notifications: () -> Unit) {
     var gridModeName by rememberSaveable { mutableStateOf(preferences.getString("video_grid_mode", GalleryGridMode.COMPACT.name) ?: GalleryGridMode.COMPACT.name) }
     val gridMode = runCatching { GalleryGridMode.valueOf(gridModeName) }.getOrDefault(GalleryGridMode.COMPACT)
     val gridState = rememberLazyStaggeredGridState()
+    var densityAnchorKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var densityAnchorOffset by rememberSaveable { mutableStateOf(0) }
     val navKey = "$query|${sort.name}|${platformFilter.name}"
     var lastNavKey by rememberSaveable { mutableStateOf(navKey) }
     LaunchedEffect(navKey) {
@@ -213,7 +215,15 @@ internal fun LibraryHome(notifications: () -> Unit) {
                                 DropdownMenuItem(text = { Text("Размер миниатюр", style = Omb.text.meta, color = Omb.colors.primary) }, enabled = false, onClick = {})
                                 GalleryGridMode.entries.forEach { mode ->
                                     DropdownMenuItem(text = { Text(mode.label, fontWeight = if (gridMode == mode) FontWeight.Bold else FontWeight.Normal) },
-                                        onClick = { gridModeName = mode.name; preferences.edit().putString("video_grid_mode", mode.name).apply(); sorting = false })
+                                        onClick = {
+                                            if(mode!=gridMode) {
+                                                densityAnchorKey=gridState.layoutInfo.visibleItemsInfo.firstOrNull{it.index==gridState.firstVisibleItemIndex}?.key?.toString()
+                                                densityAnchorOffset=gridState.firstVisibleItemScrollOffset
+                                                gridModeName=mode.name
+                                                preferences.edit().putString("video_grid_mode",mode.name).apply()
+                                            }
+                                            sorting=false
+                                        })
                                 }
                             }
                         }
@@ -271,7 +281,8 @@ internal fun LibraryHome(notifications: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             when (page) {
                 LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, platformFilter, gridMode, gridState,
-                    onAdd = { adding = true })
+                    onAdd = { adding = true }, densityAnchorKey=densityAnchorKey,densityAnchorOffset=densityAnchorOffset,
+                    onDensityRestored={densityAnchorKey=null})
                 LibraryPage.ALBUMS -> if(selectedAlbum==null) AlbumsOverview(albums){selectedAlbumKey=it} else AlbumDetailGrid(selectedAlbum)
                 LibraryPage.SETTINGS -> SettingsPage(updater,onHelp={help=true})
             }
@@ -314,7 +325,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
 @Composable
 private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort,
     filter: GalleryFilter, gridMode: GalleryGridMode, gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
-    onAdd: () -> Unit) {
+    onAdd: () -> Unit,densityAnchorKey:String?,densityAnchorOffset:Int,onDensityRestored:()->Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
@@ -322,20 +333,41 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     val pendingShare = records.firstOrNull { it.state == ClipState.DONE && it.sharePending && it.uri != null }.takeIf { noNotifications }
     val visible = remember(records, query, sort, filter) { filteredGalleryFeed(records, query, sort, filter) }
     val sections = remember(visible, sort) { gallerySections(visible, sort) }
-    val savedCount = records.count { it.state == ClipState.DONE }
+    val savedCount = records.count { it.redirectTo==null&&it.state == ClipState.DONE }
     var dateLevel by rememberSaveable { mutableStateOf<String?>(null) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var bulkDelete by rememberSaveable { mutableStateOf(false) }
     var bulkAlbum by rememberSaveable { mutableStateOf(false) }
     var confirmSilentBulk by rememberSaveable { mutableStateOf(false) }
+    var preparingShare by remember { mutableStateOf(false) }
+    LaunchedEffect(gridMode,densityAnchorKey) {
+        val key=densityAnchorKey ?: return@LaunchedEffect
+        val updateCount=if(updater.candidate!=null)1 else 0
+        val extra=updateCount+(if(pendingShare!=null)1 else 0)
+        val anchor=when {
+            key=="available-update" && updateCount==1->0
+            pendingShare!=null && key=="pending-share-"+pendingShare.id->updateCount
+            else->galleryKeyIndex(sections,key)?.plus(extra)
+        }
+        if(anchor!=null)gridState.scrollToItem(anchor,densityAnchorOffset.coerceAtLeast(0))
+        onDensityRestored()
+    }
     val scope=rememberCoroutineScope()
     val chosen=visible.filter{it.state==ClipState.DONE&&it.id in selection}
     fun finishSelection(){ selecting=false;selection=arrayListOf() }
     fun shareChosen(){
+        if(preparingShare)return
+        if(chosen.size>200){Toast.makeText(context,"За раз можно отправить до 200 видео",Toast.LENGTH_SHORT).show();return}
         val uris=chosen.mapNotNull{it.uri?.let(Uri::parse)}
-        if(uris.size==chosen.size&&ClipGallery.shareMultiple(context,uris))finishSelection()
-        else Toast.makeText(context,"Не удалось открыть выбранные видео",Toast.LENGTH_SHORT).show()
+        if(uris.size!=chosen.size||uris.isEmpty())return
+        preparingShare=true
+        scope.launch {
+            try {
+                if(ClipGallery.shareMultiple(context,uris))finishSelection()
+                else Toast.makeText(context,"Не удалось открыть выбранные видео",Toast.LENGTH_SHORT).show()
+            } finally { preparingShare=false }
+        }
     }
     androidx.activity.compose.BackHandler(selecting){finishSelection()}
     LaunchedEffect(visible.map{it.id}) { selection=ArrayList(selection.filter{id->visible.any{it.id==id&&it.state==ClipState.DONE}}) }
@@ -377,9 +409,9 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             TextButton(onClick=::finishSelection){Text("Готово")}
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-            TextButton(enabled=chosen.isNotEmpty(),onClick={
+            TextButton(enabled=chosen.isNotEmpty()&&!preparingShare,onClick={
                 if(chosen.any{it.silent})confirmSilentBulk=true else shareChosen()
-            }){Text("Поделиться")}
+            }){Text(if(preparingShare)"Подготовка…" else "Поделиться")}
             TextButton(enabled=chosen.isNotEmpty(),onClick={bulkAlbum=true}){Text("В альбом")}
             TextButton(enabled=chosen.isNotEmpty(),onClick={bulkDelete=true}){Text("Удалить",color=Omb.colors.error)}
         }

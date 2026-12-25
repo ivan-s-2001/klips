@@ -115,7 +115,7 @@ internal object ClipGallery {
     suspend fun deleteSaved(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
         val store = ClipStore.get(context)
         val row = store.find(id) ?: return@withContext false
-        if (row.state != ClipState.DONE || row.uri == null) return@withContext false
+        if (row.redirectTo != null || row.state != ClipState.DONE || row.uri == null) return@withContext false
         val uri = Uri.parse(row.uri)
         if (uri.scheme != "content" || uri.authority != "media") return@withContext false
         val resolver = context.contentResolver
@@ -142,10 +142,14 @@ internal object ClipGallery {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=data}
     }
 
-    fun shareMultiple(context: Context, uris: List<Uri>): Boolean = runCatching {
-        context.startActivity(shareMultipleIntent(context.contentResolver,uris))
-        true
-    }.getOrDefault(false)
+    suspend fun shareMultiple(context: Context, uris: List<Uri>): Boolean {
+        return try{
+            val chooser=withContext(Dispatchers.IO){shareMultipleIntent(context.contentResolver,uris)}
+            withContext(Dispatchers.Main){context.startActivity(chooser)}
+            true
+        } catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+        catch(_:Exception){false}
+    }
 
     fun open(context: Context, uri: Uri): Boolean = runCatching {
         context.startActivity(viewIntent(uri)); true

@@ -108,23 +108,38 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             val done = matches.firstOrNull { it.state == ClipState.DONE && savedFileExists(it) }
             val busy = matches.firstOrNull { !it.state.terminal }
             val existing = done ?: busy ?: matches.firstOrNull()
-            val id = existing?.id ?: UUID.randomUUID().toString()
-            if (existing == null) {
+            // A terminal worker can still be unwinding or waiting for WorkManager's
+            // cancel transaction. Never reuse that worker ID for a fresh download.
+            // Reusing a real published file, or coalescing active work, does not create one.
+            val restarting = existing != null && done == null && busy == null
+            val id = if (restarting || existing == null) UUID.randomUUID().toString() else existing.id
+            if (existing == null || restarting) {
+                val canonicalKey = existing?.mediaKey ?: key
                 db.insertOrThrow("clips", null, ContentValues().apply {
                     put("id", id); put("url", link.url); put("platform", link.platform.name); put("quality", quality.name)
-                    put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now)
-                    put("activity_at",activity); put("media_key",key); put("share_pending", if (sharePending) 1 else 0)
+                    put("state", ClipState.QUEUED.name); put("progress", -1)
+                    put("created", existing?.created ?: now); put("updated", now)
+                    put("activity_at",activity); put("media_key",canonicalKey)
+                    put("share_pending", if (sharePending || existing?.sharePending == true) 1 else 0)
                     put("cobalt_endpoint",cobaltEndpoint.orEmpty())
+                    // Preserve known descriptive metadata, not inaccessible file bytes.
+                    existing?.let { prior ->
+                        put("title",prior.title);put("duration_seconds",prior.durationSeconds)
+                        put("width",prior.width);put("height",prior.height)
+                    }
                 })
+                if(restarting && existing != null) {
+                    // Same logical library record: transfer memberships, preserve prior
+                    // date/title, and route UI holding the previous request ID to this one.
+                    transferLogicalRecord(db,existing.id,id)
+                    if(canonicalKey!=key)db.insertWithOnConflict("clip_aliases",null,ContentValues().apply{
+                        put("media_key",key);put("clip_id",id)
+                    },SQLiteDatabase.CONFLICT_REPLACE)
+                }
             } else {
                 val values = ContentValues().apply {
                     put("activity_at", activity); put("updated", now)
                     if (sharePending) put("share_pending",1)
-                    if (done == null && busy == null) {
-                        put("state",ClipState.QUEUED.name); put("progress",-1); putNull("error"); putNull("uri")
-                        putNull("file_name"); put("silent",0); put("quality",quality.name)
-                        put("cobalt_endpoint",cobaltEndpoint.orEmpty()); put("url",link.url)
-                    }
                 }
                 check(db.update("clips", values, "id=?", arrayOf(id)) == 1)
             }
@@ -134,6 +149,16 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             db.endTransaction()
             changed()
         }
+    }
+
+    private fun transferLogicalRecord(db:SQLiteDatabase,oldId:String,newId:String) {
+        require(oldId!=newId)
+        db.execSQL("INSERT OR IGNORE INTO album_members(album_id,clip_id) SELECT album_id,? FROM album_members WHERE clip_id=?",
+            arrayOf<Any>(newId,oldId))
+        db.delete("album_members","clip_id=?",arrayOf(oldId))
+        db.update("clip_aliases",ContentValues().apply{put("clip_id",newId)},"clip_id=?",arrayOf(oldId))
+        db.update("clips",ContentValues().apply{put("redirect_to",newId)},"redirect_to=?",arrayOf(oldId))
+        check(db.update("clips",ContentValues().apply{put("redirect_to",newId);put("share_pending",0)},"id=?",arrayOf(oldId))==1)
     }
 
     /** Record a verified same-platform first-party redirect before any media download.
@@ -159,18 +184,25 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
                 },SQLiteDatabase.CONFLICT_REPLACE)
             }
             if (target == null) {
-                check(db.update("clips",ContentValues().apply { put("media_key",key);put("url",resolved.url) },
-                    "id=?",arrayOf(id))==1)
+                // A missing formerly saved file, or failed/canceled canonical
+                // request, must not leave a second visible history tile/albums.
+                val stale=others.firstOrNull()
+                check(db.update("clips",ContentValues().apply {
+                    put("media_key",key);put("url",resolved.url)
+                    stale?.let{prior->
+                        put("created",prior.created)
+                        if(prior.title!=null)put("title",prior.title)
+                        put("duration_seconds",prior.durationSeconds);put("width",prior.width);put("height",prior.height)
+                    }
+                },"id=?",arrayOf(id))==1)
+                if(stale!=null)transferLogicalRecord(db,stale.id,id)
             } else {
                 check(db.update("clips",ContentValues().apply {
                     put("activity_at",maxOf(current.activityAt,target.activityAt))
                     if(current.sharePending)put("share_pending",1)
                 },"id=?",arrayOf(selected))==1)
-                check(db.update("clips",ContentValues().apply {
-                    put("state",ClipState.CANCELED.name);put("redirect_to",selected);put("share_pending",0)
-                },"id=?",arrayOf(id))==1)
-                // Any past alias pointing to this row now follows the canonical target.
-                db.update("clip_aliases",ContentValues().apply{put("clip_id",selected)},"clip_id=?",arrayOf(id))
+                check(db.update("clips",ContentValues().apply{put("state",ClipState.CANCELED.name)},"id=?",arrayOf(id))==1)
+                transferLogicalRecord(db,id,selected)
             }
             db.setTransactionSuccessful()
             return selected
@@ -245,15 +277,14 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         put("state", ClipState.CANCELED.name); putNull("error")
     })
 
-    @Synchronized fun retry(id: String): Boolean = retryRouted(id,null)
+    @Synchronized fun retry(id: String): Boolean = retryFresh(id,null)!=null
 
-    @Synchronized fun retryRouted(id: String, cobaltEndpoint: String?): Boolean {
-        if(find(id)?.redirectTo!=null)return false
-        return mutate(id, setOf(ClipState.FAILED, ClipState.CANCELED), ContentValues().apply {
-        put("state", ClipState.QUEUED.name); put("progress", -1); putNull("error"); putNull("uri"); putNull("file_name"); put("silent", 0)
-        require(cobaltEndpoint==null||CobaltEndpoint.parse(cobaltEndpoint)?.value==cobaltEndpoint)
-        put("cobalt_endpoint",cobaltEndpoint.orEmpty())
-    })
+    @Synchronized fun retryRouted(id: String, cobaltEndpoint: String?): Boolean = retryFresh(id,cobaltEndpoint)!=null
+
+    @Synchronized fun retryFresh(id: String,cobaltEndpoint:String?):String? {
+        val row=effective(id)?:return null
+        if(row.state !in setOf(ClipState.FAILED,ClipState.CANCELED))return null
+        return createRouted(row.link,row.quality,row.sharePending,cobaltEndpoint)
     }
 
     /** Claim automatic or notification-driven share exactly once across Activities.
