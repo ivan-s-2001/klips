@@ -99,7 +99,7 @@ jobs:
           for variant in debug release; do
             python3 scripts/verify-runtime-notice-assets.py "$fixture/$variant-graph.json" "$fixture/build/generated/runtime-notice-assets/$variant"
           done
-      - name: Build unsigned release variant with exact licence inventory
+      - name: Build unsigned release variant with exact licence inventory and existing JVM tests
         timeout-minutes: 18
         env:
           KLIPS_VERSION_CODE: '2'
@@ -109,7 +109,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory :app:prepareReleaseRuntimeNotices :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory :app:prepareReleaseRuntimeNotices :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           dir="$RUNNER_TEMP/selfbuilt-release-audit"
           mkdir "$dir"
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$dir/Klips-arm64-release-unsigned.apk"
@@ -139,14 +139,14 @@ jobs:
           python3 - "$dir" <<'PY'
           import glob,json,pathlib,sys,xml.etree.ElementTree as ET
           d=pathlib.Path(sys.argv[1])
-          files=glob.glob("app/build/test-results/testReleaseUnitTest/TEST-*.xml")
+          files=glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")
           assert files
           counts={x:0 for x in ("tests","failures","errors","skipped")}
           for path in files:
               root=ET.parse(path).getroot()
               for k in counts:counts[k]+=int(root.get(k,0))
           assert counts["tests"]>=14 and counts["failures"]==0 and counts["errors"]==0 and counts["skipped"]==0,counts
-          (d/"UNIT-TESTS.json").write_text(json.dumps(counts,indent=2)+"\n")
+          (d/"UNIT-TESTS.json").write_text(json.dumps({**counts,"variant":"debug","releaseLintAndAssembly":"separate-required-tasks"},indent=2)+"\n")
           graph=json.load(open(pathlib.Path(__import__('os').environ['KLIPS_JAVA_LICENSE_OUT'])/"JAVA-RUNTIME-GRAPH.json"))
           assert graph['configuration']=='releaseRuntimeClasspath' and graph['publicReleaseAllowed'] is False
           print(counts)
