@@ -67,9 +67,23 @@ class PlayerControlsTest {
                 fun shell(command:String) {
                     ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).use { it.readBytes() }
                 }
-                fun nodes(label:String):List<AccessibilityNodeInfo> =
-                    (listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
-                        .flatMap { it.findAccessibilityNodeInfosByText(label) }.filter { it.isVisibleToUser }
+                // Android's findAccessibilityNodeInfosByText is not guaranteed
+                // to index content descriptions of merged Compose controls.
+                // Traverse actual visible platform nodes instead, then use their
+                // real bounds for physical input (no direct callbacks/test bypass).
+                fun nodeTree():List<AccessibilityNodeInfo> {
+                    val result=mutableListOf<AccessibilityNodeInfo>()
+                    fun visit(node:AccessibilityNodeInfo,depth:Int){
+                        if(depth>40||result.size>=3000)return
+                        result+=node
+                        for(i in 0 until node.childCount)node.getChild(i)?.let{visit(it,depth+1)}
+                    }
+                    (listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root}).forEach{visit(it,0)}
+                    return result
+                }
+                fun nodes(label:String):List<AccessibilityNodeInfo> = nodeTree().filter{
+                    it.isVisibleToUser&&(it.text?.toString()?.contains(label)==true||it.contentDescription?.toString()?.contains(label)==true)
+                }
                 fun find(label:String):AccessibilityNodeInfo {
                     val deadline=SystemClock.elapsedRealtime()+6000
                     while(SystemClock.elapsedRealtime()<deadline){
@@ -78,7 +92,12 @@ class PlayerControlsTest {
                         }?.let{return it}
                         SystemClock.sleep(100)
                     }
-                    error("Visible Android accessibility node not found: $label")
+                    captureCandidateScreenshot("reels-controls-$mode-find-failure.png")
+                    val visible=nodeTree().filter{it.isVisibleToUser}.take(60).joinToString(" | "){node->
+                        val bounds=Rect().also{node.getBoundsInScreen(it)}
+                        "text=${node.text}, desc=${node.contentDescription}, bounds=$bounds, clickable=${node.isClickable}"
+                    }
+                    error("Visible Android accessibility node not found: $label; nodes=$visible")
                 }
                 fun tap(label:String) {
                     val rect=Rect().also { find(label).getBoundsInScreen(it) }
