@@ -69,17 +69,17 @@ private fun AlbumCover(album:LibraryAlbum,modifier:Modifier=Modifier) {
 internal fun AlbumsOverview(albums:List<LibraryAlbum>,onOpen:(String)->Unit) {
     val source=albums.filter{it.source!=null}
     val custom=albums.filter{it.customId!=null}
-    LazyVerticalGrid(columns=GridCells.Adaptive(minSize=if(LocalDensity.current.fontScale>=1.3f)180.dp else 132.dp),
-        modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(KlipsSpace.gutter),
+    LazyVerticalGrid(columns=GridCells.Adaptive(minSize=132.dp),
+        modifier=Modifier.fillMaxSize().testTag("albums-grid"),contentPadding=PaddingValues(KlipsSpace.gutter),
         horizontalArrangement=Arrangement.spacedBy(KlipsSpace.gap),verticalArrangement=Arrangement.spacedBy(KlipsSpace.gap)) {
         fun section(title:String,list:List<LibraryAlbum>) {
             item(span={GridItemSpan(maxLineSpan)}){Text(title,style=Omb.text.cardTitle,color=Omb.colors.text)}
             items(list,key={it.key}){album->
-                Column(Modifier.fillMaxWidth().clip(KlipsShapes.inner).clickable{onOpen(album.key)}.testTag("album-${album.key}"),
+                Column(Modifier.fillMaxWidth().clickable{onOpen(album.key)}.testTag("album-${album.key}"),
                     verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     AlbumCover(album,Modifier.fillMaxWidth().aspectRatio(1f))
                     Text(album.title,style=Omb.text.rowTitle,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(album.records.size.toString(),style=Omb.text.meta,color=Omb.colors.textSecondary)
+                    Text("${album.records.size} видео",style=Omb.text.meta,color=Omb.colors.textSecondary,modifier=Modifier.padding(bottom=2.dp))
                 }
             }
         }

@@ -56,6 +56,29 @@ class PlayerNavigationTest {
                 }
                 waitId(first)
                 SystemClock.sleep(1200)
+                val ui=instr.uiAutomation
+                ui.serviceInfo=ui.serviceInfo.apply {
+                    flags=flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                }
+                fun nodes(text:String)= (listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
+                    .flatMap{it.findAccessibilityNodeInfosByText(text)}.filter{it.isVisibleToUser}
+                // Android's genuine first-use immersive confirmation overlays
+                // the viewer. Dismiss its visible action before screenshots/taps.
+                val promptDeadline=SystemClock.elapsedRealtime()+6000
+                while(SystemClock.elapsedRealtime()<promptDeadline) {
+                    val button=nodes("Got it").firstOrNull()
+                    if(button!=null){
+                        val rect=android.graphics.Rect().also{button.getBoundsInScreen(it)}
+                        assertFalse("Immersive confirmation action has empty bounds",rect.isEmpty)
+                        ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("input tap ${rect.centerX()} ${rect.centerY()}")).use{it.readBytes()}
+                        SystemClock.sleep(700)
+                        break
+                    }
+                    if(nodes("Viewing full screen").isEmpty()&&nodes("Got it").isEmpty()){
+                        SystemClock.sleep(300)
+                    }else SystemClock.sleep(150)
+                }
+                assertTrue("Android immersive confirmation still visible",nodes("Viewing full screen").isEmpty()&&nodes("Got it").isEmpty())
                 val bounds=requireNotNull(instr.uiAutomation.takeScreenshot())
                 val w=bounds.width;val h=bounds.height;bounds.recycle()
                 fun waitPlaying(expected:Boolean) {

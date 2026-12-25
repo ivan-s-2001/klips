@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextInput
@@ -45,9 +48,10 @@ class AlbumUiTest {
                 runBlocking{ClipGallery.copy(ctx.contentResolver,reservation.uri,file)}
                 assertTrue(store.commit(id,reservation.uri.toString()){ClipGallery.publish(ctx.contentResolver,reservation.uri)})
             }
-            compose.onNodeWithText("Альбомы").performClick()
+            compose.onNodeWithTag("nav-albums").performClick()
             compose.waitUntil(10_000){compose.onAllNodesWithText("YouTube").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithText("Instagram").assertExists()
+            compose.onNodeWithTag("albums-grid").performScrollToNode(hasText("Instagram",substring=false))
+            compose.onNodeWithText("Instagram").assertIsDisplayed()
             compose.onNodeWithContentDescription("Создать альбом").performClick()
             compose.onNodeWithTag("album-name").performTextInput("Отпуск")
             compose.onNodeWithText("Создать",substring=false).performClick()
@@ -66,15 +70,17 @@ class AlbumUiTest {
             compose.onNodeWithText("Сохранить",substring=false).performClick()
             compose.waitUntil(10_000){store.albums().any{it.id==customId&&it.name=="Поездки"}}
             compose.onNodeWithContentDescription("Назад").performClick()
-            compose.onNodeWithTag("album-custom/$customId").assertExists()
+            compose.onNodeWithTag("albums-grid").performScrollToNode(hasTestTag("album-custom/$customId"))
+            compose.onNodeWithTag("album-custom/$customId").assertIsDisplayed()
             captureCandidateScreenshot("albums-overview-$mode.png")
-            compose.onNodeWithText("Видео",substring=false).performClick()
+            compose.onNodeWithTag("nav-videos").performClick()
             compose.onNodeWithTag("video-${rows[1].first}").performTouchInput { longClick() }
             compose.onNodeWithText("В альбом",substring=false).performClick()
             compose.onNodeWithText("Поездки",substring=false).performClick()
             compose.onNodeWithText("Готово",substring=false).performClick()
             compose.waitUntil(10_000){store.albumMemberships()[customId!!]?.size==2}
-            compose.onNodeWithText("Альбомы",substring=false).performClick()
+            compose.onNodeWithTag("nav-albums").performClick()
+            compose.onNodeWithTag("albums-grid").performScrollToNode(hasTestTag("album-custom/$customId"))
             compose.onNodeWithTag("album-custom/$customId").performClick()
             compose.onNodeWithTag("video-${rows[1].first}").performTouchInput { longClick() }
             compose.onNodeWithText("Убрать из альбома").performClick()

@@ -93,7 +93,7 @@ class DesignUiTest {
             captureCandidateScreenshot("omb-add-$mode.png")
             compose.onNodeWithContentDescription("Закрыть добавление ссылки").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText("Настройки").performClick()
+            compose.onNodeWithTag("nav-settings").performClick()
             compose.onNodeWithText("Светлая").assertIsDisplayed().performClick()
             compose.waitForIdle()
             assertEquals(ClipTheme.LIGHT, ThemePrefs.flow(context).value)
