@@ -17,23 +17,39 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
 private val fileDate = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
 internal fun galleryName(record: ClipRecord): String =
     "Klips_${Instant.ofEpochMilli(record.created).atZone(ZoneId.systemDefault()).format(fileDate)}_${record.id.replace("-", "").take(12)}.mp4"
 
+internal data class GalleryReservation(val uri: Uri, val displayName: String)
+
 internal object ClipGallery {
     val collection: Uri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    /** MediaStore owns visibility and unique naming. No legacy storage permission or scanner. */
-    fun reserve(resolver: ContentResolver, name: String): Uri =
-        resolver.insert(collection, ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+    /** Android 15 may return the same pending row for repeated name+path inserts by one
+     * owner. Each reserve gets a unique physical name before insertion, independent of title.
+     */
+    fun reserve(resolver: ContentResolver, name: String): GalleryReservation {
+        val stem = name.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+            .trim('.', '-', '_').ifBlank { "Klips" }
+        val suffix = UUID.randomUUID().toString().replace("-", "")
+        val uniqueName = "${stem}_$suffix.mp4"
+        val uri = resolver.insert(collection, ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, uniqueName)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Клипс")
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }) ?: throw java.io.IOException("Gallery reservation failed")
+        val actualName = runCatching {
+            resolver.query(includePending(uri), arrayOf(MediaStore.Video.Media.DISPLAY_NAME), pendingArgs(), null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }.getOrNull() ?: uniqueName
+        return GalleryReservation(uri, actualName)
+    }
 
     suspend fun copy(resolver: ContentResolver, uri: Uri, source: File) = withContext(Dispatchers.IO) {
         resolver.openOutputStream(uri, "w")?.use { out ->

@@ -41,10 +41,11 @@ class LibraryUiTest {
         // Directly seed private app state and actual synthetic MediaStore video; never enqueue a network download.
         val fake = (parseSharedClip("https://youtu.be/abcdefghijk") as LinkResult.Accepted).link
         val id = store.create(fake, Quality.AUTO)
-        val uri = ClipGallery.reserve(context.contentResolver, "Klips-UI-${UUID.randomUUID()}.mp4")
+        val reservation = ClipGallery.reserve(context.contentResolver, "Klips-UI-${UUID.randomUUID()}.mp4")
+        val uri = reservation.uri
         try {
             assertTrue(store.activate(id))
-            assertTrue(store.publishing(id, uri.toString(), "fixture.mp4", false, "Тестовый ролик", 1, 160, 90))
+            assertTrue(store.publishing(id, uri.toString(), reservation.displayName, false, "Тестовый ролик", 1, 160, 90))
             runBlocking { ClipGallery.copy(context.contentResolver, uri, source) }
             assertTrue(store.commit(id, uri.toString()) { ClipGallery.publish(context.contentResolver, uri) })
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Тестовый ролик").fetchSemanticsNodes().isNotEmpty() }

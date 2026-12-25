@@ -89,4 +89,6 @@ for row in M["extraSourceTags"]:
 shutil.copyfile(ROOT / "licenses/native-sources.json", out / "native-sources.json")
 shutil.copyfile(ROOT / "licenses/README.md", out / "AUDIT.md")
 shutil.copyfile(ROOT / "licenses/yt-dlp-ejs-NOTICES.txt", out / "yt-dlp-ejs-NOTICES.txt")
+for filename in ("clang-r530567e-source-info.md", "clang-r522817-source-info.md"):
+    shutil.copyfile(ROOT / "licenses" / filename, out / filename)
 print("Candidate archive collection complete; unresolved correspondence remains. Do not mark as a public-source certification.")

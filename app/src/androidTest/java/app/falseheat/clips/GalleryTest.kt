@@ -31,10 +31,13 @@ class GalleryTest {
         val temp = fixture()
         assertTrue(hasVideoAndAudio(temp))
         val name = "Klips-instrumentation-${UUID.randomUUID()}.mp4"
-        val first = ClipGallery.reserve(resolver, name)
-        val second = ClipGallery.reserve(resolver, name)
+        val firstReservation = ClipGallery.reserve(resolver, name)
+        val secondReservation = ClipGallery.reserve(resolver, name)
+        val first = firstReservation.uri
+        val second = secondReservation.uri
         try {
             assertNotEquals(first, second)
+            assertNotEquals(firstReservation.displayName, secondReservation.displayName)
             assertEquals(true, ClipGallery.pending(resolver, first))
             assertEquals(true, ClipGallery.pending(resolver, second))
             ClipGallery.copy(resolver, first, temp)
@@ -46,6 +49,7 @@ class GalleryTest {
                 it.getString(0)
             }
             assertTrue(visibleName.endsWith(".mp4"))
+            assertEquals(firstReservation.displayName, visibleName)
             // A cancellation after final publication must not erase the user's video.
             ClipGallery.deletePending(resolver, first)
             assertEquals(false, ClipGallery.pending(resolver, first))

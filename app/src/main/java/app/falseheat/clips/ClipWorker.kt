@@ -152,9 +152,10 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             }
             coroutineContext.ensureActive()
             val name = galleryName(initial)
-            reserved = withContext(Dispatchers.IO) { ClipGallery.reserve(resolver, name) }
-            val destination = requireNotNull(reserved)
-            if (!withContext(Dispatchers.IO) { db.publishing(id, destination.toString(), name, downloaded.silent, downloaded.title, downloaded.tracks.durationSeconds, downloaded.tracks.width, downloaded.tracks.height) }) return@withLock Result.success()
+            val reservation = withContext(Dispatchers.IO) { ClipGallery.reserve(resolver, name) }
+            val destination = reservation.uri
+            reserved = destination
+            if (!withContext(Dispatchers.IO) { db.publishing(id, destination.toString(), reservation.displayName, downloaded.silent, downloaded.title, downloaded.tracks.durationSeconds, downloaded.tracks.width, downloaded.tracks.height) }) return@withLock Result.success()
             ClipGallery.copy(resolver, destination, downloaded.file)
             coroutineContext.ensureActive()
             committed = withContext(Dispatchers.IO) { db.commit(id, destination.toString()) { ClipGallery.publish(resolver, destination) } }
