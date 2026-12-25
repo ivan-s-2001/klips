@@ -17,7 +17,7 @@ val nativeHashes = mapOf(
     "libffmpeg.zip.so" to "b38b653b691546573a25f1b1621a4cc94d7cd8fbc4f157d4f151954f02780123",
     "libffprobe.so" to "dba4379f8fdfbd72529148848f5922c68f67107cf12bb7562364704378dfb777",
     "libpython.so" to "894dd7e4f8dcc47dd8e87b5d2696e0e6eb03d125683e8b81475682fb8f619e87",
-    "libpython.zip.so" to "7a3d4458fbb945a13fe20ee5beab57e896a201f0f31f5680fed502a25a30d4bb",
+    "libpython.zip.so" to "8b555f0a918e157d77c6e0e1a2d9f3b84bcd2138688d72b8485d32135b37bb6e",
     "libqjs.so" to "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487",
 )
 val verifyNativeRuntime = tasks.register("verifyNativeRuntime") {

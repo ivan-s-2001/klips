@@ -56,6 +56,9 @@ jobs:
           PY
           printf '%s  %s\n' d55d6df89fc7b93ca34cec3508625ae24d065b8428ecd5a4e68fac1d080dc40b "$out/RUNTIME-REVIEW.json" | sha256sum -c -
           python3 scripts/verify-staged-x86-runtime.py "$out"
+          python3 scripts/strip-lzma-build-alias.py "$out" --expected-report-sha d55d6df89fc7b93ca34cec3508625ae24d065b8428ecd5a4e68fac1d080dc40b
+          printf '%s  %s\n' 9d25b856f3d531dd135e5fe6e5bff33b8b6dbbfc59800249ac16d4f20ce903e8 "$out/RUNTIME-REVIEW.json" | sha256sum -c -
+          python3 scripts/verify-staged-x86-runtime.py "$out"
           python3 scripts/make-x86-wrapper-layout.py "$out" app/src/main/assets/selfbuilt-runtime-layout.json
           cp "$work/x86-runtime-inputs.generated.json" licenses/x86-runtime-inputs.generated.json
           python3 scripts/check-selfbuilt-x86-wrapper.py --staging "$out"
@@ -162,6 +165,7 @@ jobs:
           dir="$RUNNER_TEMP/x86-test-reports"
           mkdir "$dir"
           cp "$RUNNER_TEMP/klips-release-license/JAVA-RUNTIME-GRAPH.json" "$dir/RELEASE-JAVA-RUNTIME-GRAPH.json"
+          cp "$KLIPS_SELFBUILT_RUNTIME_DIR/RUNTIME-REVIEW.json" "$dir/RUNTIME-PACKAGING-REVIEW.json"
           tar --sort=name -czf "$dir/release-license-evidence.tar.gz" -C "$RUNNER_TEMP" klips-release-license -C "$GITHUB_WORKSPACE/app/build/generated/runtime-notice-assets" release
           if [[ -d app/build/outputs/androidTest-results/connected ]]; then
             tar --sort=name -czf "$dir/X86-ANDROID-TEST-RESULTS.tar.gz" -C app/build/outputs/androidTest-results/connected .

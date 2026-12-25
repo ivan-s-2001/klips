@@ -21,7 +21,7 @@ modified={
 def sha(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 
-def validate_layout(staging, layout_path, report_sha, expected_hashes, expected_elf_count=148, expected_alias_count=53):
+def validate_layout(staging, layout_path, report_sha, expected_hashes, expected_elf_count=148, expected_alias_count=52):
     report_path=staging/"RUNTIME-REVIEW.json"
     assert sha(report_path)==report_sha,"stage report SHA"
     report=json.loads(report_path.read_text())
@@ -65,10 +65,10 @@ EXPECTED_HASHES = {
   "libffmpeg.zip.so": "b38b653b691546573a25f1b1621a4cc94d7cd8fbc4f157d4f151954f02780123",
   "libffprobe.so": "dba4379f8fdfbd72529148848f5922c68f67107cf12bb7562364704378dfb777",
   "libpython.so": "894dd7e4f8dcc47dd8e87b5d2696e0e6eb03d125683e8b81475682fb8f619e87",
-  "libpython.zip.so": "7a3d4458fbb945a13fe20ee5beab57e896a201f0f31f5680fed502a25a30d4bb",
+  "libpython.zip.so": "8b555f0a918e157d77c6e0e1a2d9f3b84bcd2138688d72b8485d32135b37bb6e",
   "libqjs.so": "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487"
 }
-EXPECTED_REPORT_SHA = "d55d6df89fc7b93ca34cec3508625ae24d065b8428ecd5a4e68fac1d080dc40b"
+EXPECTED_REPORT_SHA = "9d25b856f3d531dd135e5fe6e5bff33b8b6dbbfc59800249ac16d4f20ce903e8"
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
