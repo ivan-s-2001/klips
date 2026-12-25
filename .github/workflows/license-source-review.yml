@@ -1,0 +1,41 @@
+name: Закрытый сбор исходников и лицензий (только аудит)
+on:
+  workflow_dispatch:
+  push:
+    branches: [license/source-audit]
+    paths: ['.github/workflows/license-source-review.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/license/source-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Источники и уведомления без сборки Android
+        run: |
+          set -euo pipefail
+          python3 scripts/collect-available-native-source.py "$RUNNER_TEMP/klips-native-source-review"
+      - name: Закрытый комплект доказательств, не релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          src="$RUNNER_TEMP/klips-native-source-review"
+          out="$RUNNER_TEMP/klips-source-review-parts"
+          mkdir "$out"
+          # No Actions artifact quota. Split the exact tar stream, preserve source archives.
+          tar -C "$src" -cf - . | split -b 900M -d -a 3 - "$out/klips-source-review.tar.part"
+          (cd "$out"; sha256sum klips-source-review.tar.part* > SHA256SUMS)
+          cp "$src/COLLECTION-REPORT.json" "$src/archive-results.json" "$src/tree-results.json" "$src/notice-results.json" "$out/"
+          tag="license-review-$GITHUB_SHA"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "Клипс — закрытый частичный аудит исходников" --notes "Комплект фактически полученных и проверенных источников. Не APK, не аттестация полного corresponding source и не публичный выпуск. Проверить COLLECTION-REPORT.json; publicReleaseAllowed=false."
+          [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$out"/*
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
