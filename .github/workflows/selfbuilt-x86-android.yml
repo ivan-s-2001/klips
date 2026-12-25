@@ -58,7 +58,7 @@ jobs:
           python3 scripts/verify-staged-x86-runtime.py "$out"
           python3 scripts/make-x86-wrapper-layout.py "$out" app/src/main/assets/selfbuilt-runtime-layout.json
           cp "$work/x86-runtime-inputs.generated.json" licenses/x86-runtime-inputs.generated.json
-          python3 scripts/check-selfbuilt-wrapper.py
+          python3 scripts/check-selfbuilt-x86-wrapper.py --staging "$out"
           echo "KLIPS_SELFBUILT_RUNTIME_DIR=$out" >> "$GITHUB_ENV"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
