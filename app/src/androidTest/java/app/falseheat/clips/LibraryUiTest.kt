@@ -110,6 +110,17 @@ class LibraryUiTest {
         }
     }
 
+    @Test fun settingsShowsOpenSourceLicenseText() {
+        compose.onNodeWithText("Настройки").performClick()
+        compose.onNodeWithText("Лицензии открытого ПО").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Лицензия Клипса").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Лицензия Клипса").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("GNU GENERAL PUBLIC LICENSE", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("GNU GENERAL PUBLIC LICENSE", substring = true).assertExists()
+        compose.onNodeWithText("Назад").performClick()
+        compose.onNodeWithText("Закрыть").performClick()
+    }
+
     private data class VisualFixture(val file: String, val title: String, val width: Int, val height: Int, val duration: Int)
 
     @Test fun galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios() {

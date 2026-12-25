@@ -400,6 +400,7 @@ private fun SettingsPage(updater: UpdateController) {
     val context = LocalContext.current
     val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
     var agreed by remember { mutableStateOf(hasConsent(context)) }
+    var showLicenses by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,5 +427,7 @@ private fun SettingsPage(updater: UpdateController) {
             }
         }
         Text("yt-dlp ${BuildConfig.ENGINE_VERSION} · GPLv3", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showLicenses = true }) { Text("Лицензии открытого ПО") }
     }
+    if (showLicenses) LicenseDialog { showLicenses = false }
 }
