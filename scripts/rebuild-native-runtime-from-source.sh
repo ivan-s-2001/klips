@@ -29,6 +29,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Narrow mode changes ONLY the disposable checkout and records exact patch.
 if [[ "$mode" == narrow ]]; then
   python3 "$ROOT/scripts/prepare-narrow-ffmpeg.py" "$termux"
+  python3 "$ROOT/scripts/prepare-narrow-ncurses.py" "$termux"
 fi
 git -C "$termux" diff --binary > "$out/termux-recipe.patch"
 git -C "$termux" rev-parse HEAD > "$out/termux-commit.txt"
@@ -40,7 +41,7 @@ printf '%s\n' "$mode" > "$out/build-mode"
 # pinned libc++ recipe; its authoritative source+exceptions must be retained.
 (
   cd "$termux"
-  ./build-package.sh -a "$abi" -F -o "$out/debs" ffmpeg python quickjs python-pycryptodomex ca-certificates
+  ./build-package.sh -a "$abi" -F -o "$out/debs" quickjs ffmpeg ca-certificates python python-pycryptodomex
 ) 2>&1 | tee "$out/build.log"
 find "$out/debs" -maxdepth 1 -type f -name '*.deb' -print0 | sort -z | xargs -0 sha256sum > "$out/debs-SHA256SUMS"
 [[ -s "$out/debs-SHA256SUMS" ]]

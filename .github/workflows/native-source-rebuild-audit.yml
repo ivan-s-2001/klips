@@ -5,7 +5,7 @@ on:
     paths: [.github/workflows/native-source-rebuild-audit.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # only the final internal draft upload; never passed to Docker
 concurrency:
   group: native-source-rebuild-audit
   cancel-in-progress: false
@@ -13,7 +13,7 @@ jobs:
   audit:
     if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/license/source-audit'
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -64,16 +64,20 @@ jobs:
             python3 /src/klips/scripts/prepare-narrow-ffmpeg.py "$PWD"
             printf "%s  %s\n" bfd77f56942b20590a84d726d2d1eb8e5cadd6df23c56910cde6bb94dc83a3bf packages/ffmpeg/build.sh | sha256sum -c -
             bash -n packages/ffmpeg/build.sh
+            printf "%s  %s\n" fe2c23834f8bc0b6674e3f38af3cc9b47e7e0dcdbfb271c09870f9a5661a28bd packages/ncurses/build.sh | sha256sum -c -
+            python3 /src/klips/scripts/prepare-narrow-ncurses.py "$PWD"
+            printf "%s  %s\n" 339972e72e6043c4c76e48fdb8242a7c712cb9b3b7fe74cd3d669681c2639582 packages/ncurses/build.sh | sha256sum -c -
+            bash -n packages/ncurses/build.sh
             ! grep -q "^TERMUX_PKG_BUILD_DEPENDS=" packages/ffmpeg/build.sh
-            for package in ffmpeg python quickjs python-pycryptodomex ca-certificates; do
+            for package in ffmpeg ncurses python quickjs python-pycryptodomex ca-certificates; do
               python3 scripts/buildorder.py "packages/$package" packages
             done
-            git restore -- packages/ffmpeg/build.sh
+            git restore -- packages/ffmpeg/build.sh packages/ncurses/build.sh
             test -z "$(git status --porcelain)"
           '
           printf 'KLIPS_BUILDER_ENVIRONMENT_ID=%s\n' "$digest" >> "$GITHUB_ENV"
-      - name: Source build (single ABI, bounded 55 min)
-        timeout-minutes: 55
+      - name: Source build (single ABI, bounded 60 min)
+        timeout-minutes: 60
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +105,66 @@ jobs:
           PY
             echo "REVIEW ONLY: no runtime verification and no binary publication."
           '
+      - name: Preserve source-review outputs in an INTERNAL draft only
+        if: always() && !cancelled()
+        timeout-minutes: 10
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REPOSITORY" = ivan-s-2001/klips
+          test "$GITHUB_REF" = refs/heads/license/source-audit
+          dir="$RUNNER_TEMP/klips-review"
+          if ! docker cp klips-source-review:/home/builder/klips-source-audit "$dir"; then
+            echo "No outputs to preserve; logs only."
+            exit 0
+          fi
+          test -d "$dir/debs"
+          # Only fully completed target/dependency packages confirmed by dpkg-deb.
+          # The build may have failed; mark any archive as REVIEW ONLY, NOT A RELEASE.
+          mapfile -d "" packages < <(find "$dir/debs" -maxdepth 1 -type f -name '*.deb' -print0 | sort -z)
+          if (( ${#packages[@]} == 0 )); then echo "No completed packages; logs only."; exit 0; fi
+          (
+            cd "$dir"
+            for pkg in debs/*.deb; do
+              dpkg-deb -f "$pkg" Package Version Architecture Depends
+              dpkg-deb --contents "$pkg" >/dev/null
+            done
+          ) > "$dir/internal-package-inventory.txt"
+          (cd "$dir"; sha256sum debs/*.deb) > "$dir/internal-debs-SHA256SUMS"
+          cat "$dir/internal-package-inventory.txt" "$dir/internal-debs-SHA256SUMS"
+          sha256sum "$dir/termux-recipe.patch"
+          # Leave an unambiguous warning IN the archive itself.
+          printf '%s\n' 'INTERNAL REVIEW ONLY; incomplete source-build artifacts; no APK, no runtime validation, no public distribution.' > "$dir/INTERNAL-REVIEW.txt"
+          bundle="$RUNNER_TEMP/klips-native-arm64-source-review.tar.gz"
+          tar --sort=name -czf "$bundle" -C "$dir" .
+          size="$(stat -c %s "$bundle")"
+          digest="$(sha256sum "$bundle" | cut -d" " -f1)"
+          (( size > 0 && size < 2000000000 ))
+          tag="native-source-review-${GITHUB_SHA}"
+          response="$RUNNER_TEMP/draft.json"
+          # Never publish: create a NEW draft only, then require draft=true before
+          # any upload; no GitHub Actions public artifacts or public release.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Внутренняя проверка ARM64 (не релиз)' \
+            -f 'body=Внутренние материалы аудита исходной сборки; возможна неполная сборка. НЕ ПУБЛИКОВАТЬ, НЕ УСТАНАВЛИВАТЬ. Полная лицензионная и Android-проверка не завершена.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          asset="$RUNNER_TEMP/asset.json"
+          curl --fail-with-body --silent --show-error --retry 2 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/gzip" \
+            --data-binary @"$bundle" "$upload?name=$(basename "$bundle")" > "$asset"
+          jq -e --arg hash "sha256:$digest" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+          aid="$(jq -er '.id' "$asset")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --argjson aid "$aid" --arg hash "sha256:$digest" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+          echo "INTERNAL DRAFT VERIFIED: id=$id asset=$aid bytes=$size SHA256=$digest"
       - name: Public source-only evidence and cleanup
         if: always()
         shell: bash
@@ -108,4 +172,4 @@ jobs:
           set -u
           docker exec klips-source-review bash -lc 'if test -f /home/builder/klips-source-audit/build.log; then tail -n 35 /home/builder/klips-source-audit/build.log; fi' || true
           docker rm --force klips-source-review || true
-          echo 'Only source scripts and build evidence are public; no APK, native binary or signing keys uploaded.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Only source scripts and build evidence are public; native packages, if preserved, remain in an internal draft. No APK, production signing key or public binary release.' >> "$GITHUB_STEP_SUMMARY"

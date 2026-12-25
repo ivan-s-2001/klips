@@ -76,3 +76,28 @@ Actual:   e86cf92895f16bbd3f02c6bae706717790f5a7a686bc37182d715a3defe73349
 Checksum protection сработала правильно. Не менять ожидаемую SHA из-за этого сбоя и не выключать проверку. Безопасный следующий путь: найти оригинальную архивную копию с точной ожидаемой SHA через авторитетный источник; либо явно разработать и проверить отдельный сокращённый ncurses recipe без необязательного foot-specific terminfo (новая контролируемая модификация рецепта, не обход контрольной суммы), проверить совместимость Python curses/readline и Android runtime. Для текущей задачи больше запусков не выполнялось.
 
 Итог: 2/5 target packages завершились (FFmpeg и CA); Python, QuickJS, Cryptodome не завершены. Нет полного runtime, не собран AAR/APK, не выполнен AV runtime test. Все бинарные intermediate outputs остались временными, runner container удалён; контрольные суммы окончательного полного output не сформированы. SOURCE-COMPLETE отсутствует. Public APK, подпись, стабильный релиз и автообновление не утверждаются.
+
+
+## Узкая ncurses-ветка: проверка источников до CI
+
+Компонент foot в исходном pinned ncurses recipe — только дополнительная база терминалов terminfo: три соответствующих последних элемента VERSION/SRCURL/SHA256, копирование foot entry из базы и отдельное построение foot/foot-direct. Klips не терминал; Python curses и readline используют библиотечный ABI, а не конкретные описания foot. Точная core ncurses source snapshot, compile flags, shared lib/symlink install, остальные терминалы и их SHA256 сохранены. Новый рецепт намеренно не использует архив foot и не раздаёт его содержимое; это отдельная изменённая сборка, не принятие архива со сломанной суммой.
+
+Проверено на реальном pinned Termux checkout: exact HEAD, git show authoritative recipe, выполнялся новый Python transform с перехватом лишь write_text. Проверены bash syntax, реальное исполнение shell recipe для получения 5 original и 4 candidate version/URL/hash slots, первые четыре идентичны; оригинальный upstream buildorder на фактическом checkout 4/4.
+
+```text
+Pinned ncurses recipe narrowed: foot terminfo only omitted. 339972e72e6043c4c76e48fdb8242a7c712cb9b3b7fe74cd3d669681c2639582
+V ['6.5.20240831', '9.31', '0.42.2', '0.15.1'] removed 1.24.0
+U ['https://github.com/ThomasDickey/ncurses-snapshots/archive/a480458efb0662531287f0c75116c0e91fe235cb.tar.gz', 'https://dist.schmorp.de/rxvt-unicode/Attic/rxvt-unicode-9.31.tar.bz2', 'https://github.com/kovidgoyal/kitty/releases/download/v0.42.2/kitty-0.42.2.tar.xz', 'https://github.com/alacritty/alacritty/archive/refs/tags/v0.15.1.tar.gz'] removed https://codeberg.org/dnkl/foot/archive/1.24.0.tar.gz
+H ['ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd', 'aaa13fcbc149fe0f3f391f933279580f74a96fd312d6ed06b8ff03c2d46672e8', '719796b6f67f81d212e80a5dcd51ba84cff54e009f32a728108f6854f00306a1', 'b814e30c6271ae23158c66e0e2377c3600bb24041fa382a36e81be564eeb2e36'] removed db2266f1a541662187ded46648a52feb0f8761b26ef7a8360bf3ac8315321bef
+Dependency declarations unchanged []
+ORDER ncurses 0 lines
+ORDER python 33 lines
+ORDER quickjs 0 lines
+ORDER python-pycryptodomex 41 lines
+SOURCE RECIPE SHA fe2c23834f8bc0b6674e3f38af3cc9b47e7e0dcdbfb271c09870f9a5661a28bd
+NARROW RECIPE SHA 339972e72e6043c4c76e48fdb8242a7c712cb9b3b7fe74cd3d669681c2639582
+PASS: core ncurses intact; original first 4 archive URLs/versions/checksums byte identical; dependency-order 4/4.
+
+```
+
+CI повторно сверяет обе exact SHA, повторно проверяет buildorder и запускает QuickJS перед FFmpeg/CA и Python/Cryptodome. Бюджет 60 мин, обычный официальный pinned Docker. Уже скомпилированные в текущем запуске пакеты по возможности сохраняются в отдельный *внутренний черновик* (draft=true до и после uploads, SHA assets), не в публичный GitHub Actions artifact или опубликованный релиз. Даже при частичной сборке это не релиз, не пакет установки; source review/linkage/runtime verification still required.
