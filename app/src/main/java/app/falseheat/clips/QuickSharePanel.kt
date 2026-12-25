@@ -36,7 +36,7 @@ internal fun QuickSharePanel(
 ) {
     val context=LocalContext.current
     val completed=row?.state==ClipState.DONE
-    val failed=row?.state in setOf(ClipState.FAILED,ClipState.CANCELED)
+    val failed=row?.state==ClipState.FAILED||row?.state==ClipState.CANCELED
     val raw=row?.progress?:-1
     val animated by animateFloatAsState(raw.coerceIn(0,100)/100f,label="quickTransferProgress")
     val preview by produceState<Preview?>(null,row?.uri,completed){
