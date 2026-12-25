@@ -53,4 +53,14 @@ adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant app.falseheat.clips.x86audit android.permission.POST_NOTIFICATIONS
 adb shell am instrument -w -r -e class app.falseheat.clips.NotificationShareTest app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt"
-python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json"
+if ! python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json"; then
+  adb logcat -d -s KlipsNotificationTest:E > "$RUNNER_TEMP/NOTIFICATION-DIAGNOSTIC.txt" || true
+  adb exec-out run-as app.falseheat.clips.x86audit cat files/notification-debug.png > "$RUNNER_TEMP/notification-debug.png" 2>/dev/null || true
+  python3 - "$RUNNER_TEMP/notification-debug.png" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+if not p.is_file() or p.stat().st_size<100 or p.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n':
+    p.unlink(missing_ok=True)
+PY
+  exit 1
+fi

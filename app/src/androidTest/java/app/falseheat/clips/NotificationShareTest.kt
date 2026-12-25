@@ -9,6 +9,9 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.os.ParcelFileDescriptor
+import android.graphics.Rect
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.accessibilityservice.AccessibilityService
 import androidx.core.content.ContextCompat
@@ -61,17 +64,51 @@ class NotificationShareTest {
         } finally { context.unregisterReceiver(receiver) }
     }
 
+    private fun notificationProgressId(id: String) = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+    private fun notificationCompletionId(id: String) = notificationProgressId(id) xor 0x20000000
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instr.uiAutomation.executeShellCommand(command)).use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /** Tap a real visible SystemUI notification row, including when Android
+     * collapses the action text; a title row uses the same content PendingIntent. */
     private fun clickNotificationText(text: String): Boolean {
         val root = instr.uiAutomation.rootInActiveWindow ?: return false
         for (node in root.findAccessibilityNodeInfosByText(text)) {
+            if (!node.isVisibleToUser) continue
             var current: AccessibilityNodeInfo? = node
             repeat(6) {
                 val n = current ?: return@repeat
                 if (n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
                 current = n.parent
             }
+            // Some SystemUI title TextViews are not accessibility-clickable,
+            // although their visible screen bounds lie inside a clickable row.
+            val bounds = Rect().also(node::getBoundsInScreen)
+            if (!bounds.isEmpty) {
+                val now = SystemClock.uptimeMillis()
+                val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                val up = MotionEvent.obtain(now, now + 60, MotionEvent.ACTION_UP, bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                down.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                up.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    if (instr.uiAutomation.injectInputEvent(down, true) && instr.uiAutomation.injectInputEvent(up, true)) return true
+                } finally { down.recycle(); up.recycle() }
+            }
         }
         return false
+    }
+
+    private fun openNotificationShade() {
+        assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+        shell("cmd statusbar expand-notifications")
+    }
+
+    private fun chooserVisible(): Boolean {
+        val top = shell("dumpsys activity activities").lineSequence().filter {
+            it.contains("topResumedActivity") || it.contains("mResumedActivity")
+        }.joinToString(" ")
+        return top.contains("ChooserActivity") || top.contains("com.android.intentresolver")
     }
 
     @Test fun quickShareCancelNotificationStopsActiveQueue() {
@@ -96,18 +133,19 @@ class NotificationShareTest {
                     manager.activeNotifications.any { it.notification.extras.getInt("android.progress", -1) == 25 }
             }
             val row = store.all().single { it.link.url == url }
-            val notice = manager.activeNotifications.single { it.notification.extras.getInt("android.progress", -1) == 25 }.notification
+            val notice = manager.activeNotifications.single { it.id == notificationProgressId(row.id) && it.notification.extras.getInt("android.progress", -1) == 25 }.notification
             val cancel = requireNotNull(notice.actions?.firstOrNull { it.title.toString() == "Отмена" }?.actionIntent)
             // Execute the actual notification's broadcast action, not an internal cancellation shortcut.
             cancel.send()
             waitFor("Notification cancel did not cancel durable queue") { store.find(row.id)?.state == ClipState.CANCELED }
             assertNull(store.find(row.id)?.uri)
-            waitFor("Canceled notification still visible") { manager.activeNotifications.none { it.notification.extras.getInt("android.progress", -1) == 25 } }
-            assertTrue(manager.activeNotifications.none { it.notification.extras.getCharSequence("android.title")?.toString() == "Видео сохранено" })
+            waitFor("Canceled notification still visible") { manager.activeNotifications.none { it.id == notificationProgressId(row.id) } }
+            assertTrue("Canceled clip must not post its own completion", manager.activeNotifications.none { it.id == notificationCompletionId(row.id) })
         } finally {
             saveConsent(context, false)
             store.all().filter { it.link.url == url }.forEach { row ->
                 if (!row.state.terminal) ClipQueue.cancel(context, row.id)
+                manager.cancel(notificationProgressId(row.id)); manager.cancel(notificationCompletionId(row.id))
                 row.uri?.let { cleanupTestMedia(context.contentResolver, Uri.parse(it)) }
                 store.find(row.id)?.let { if (it.state.terminal) store.forget(it.id) }
             }
@@ -150,19 +188,30 @@ class NotificationShareTest {
             }
             val row = requireNotNull(store.find(requireNotNull(rowId)))
             assertTrue(row.sharePending)
-            val notification = manager.activeNotifications.single { it.notification.extras.getCharSequence("android.title")?.toString() == "Видео сохранено" }.notification
+            val notification = manager.activeNotifications.single { it.id == notificationCompletionId(row.id) }.notification
             val pending = requireNotNull(notification.contentIntent)
             if (Build.VERSION.SDK_INT >= 31) assertTrue("Notification must target an Activity directly", pending.isActivity)
             assertNotNull(notification.actions?.firstOrNull { it.title.toString() == "Поделиться видео" })
-            assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
-            waitFor("Unable to tap actual completed notification") { clickNotificationText("Поделиться видео") }
-            waitFor("User tap didn't open chooser / clear pending share") { store.find(requireNotNull(rowId))?.sharePending == false }
+            openNotificationShade()
+            try {
+                waitFor("Unable to tap actual completed notification title/action") {
+                    clickNotificationText("Видео сохранено") || clickNotificationText("Поделиться видео")
+                }
+                waitFor("Actual Android chooser not visible after user notification tap") { chooserVisible() }
+                waitFor("User tap didn't clear pending share") { store.find(requireNotNull(rowId))?.sharePending == false }
+            } catch (failure: Throwable) {
+                android.util.Log.e("KlipsNotificationTest", "Notification/chooser diagnostics: " + shell("dumpsys activity activities").lineSequence()
+                    .filter { it.contains("topResumedActivity") || it.contains("mResumedActivity") }.joinToString(" "))
+                captureCandidateScreenshot("notification-debug.png")
+                throw failure
+            }
             // No outside recipient is selected; dismiss the system share UI only.
             assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
         } finally {
             saveConsent(context, false)
             store.all().filter { it.link.url == url }.forEach { row ->
                 if (!row.state.terminal) ClipQueue.cancel(context, row.id)
+                manager.cancel(notificationProgressId(row.id)); manager.cancel(notificationCompletionId(row.id))
                 row.uri?.let { cleanupTestMedia(context.contentResolver, Uri.parse(it)) }
                 store.find(row.id)?.let { if (it.state.terminal) store.forget(it.id) }
             }
