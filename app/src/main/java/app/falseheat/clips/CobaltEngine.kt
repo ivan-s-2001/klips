@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal class CobaltFailure(val reason:ClipError):Exception(reason.name)
 internal object CobaltEngine {
@@ -43,7 +45,9 @@ internal object CobaltEngine {
      * always uses Android's standard certificate/hostname verification.
      */
     internal suspend fun downloadWithConnection(context:Context,record:ClipRecord,dir:File,update:(Int)->Unit,
-        factory:(URI)->HttpsURLConnection):DownloadedClip=runInterruptible(Dispatchers.IO){
+        factory:(URI)->HttpsURLConnection):DownloadedClip {
+        val jobContext=currentCoroutineContext()
+        return runInterruptible(Dispatchers.IO){
         val endpoint=record.cobaltEndpoint?.let { CobaltEndpoint.parse(it) }?:throw CobaltFailure(ClipError.COBALT_CONFIG)
         if(!permitted(context,endpoint))throw CobaltFailure(ClipError.COBALT_CONFIG)
         val payload=cobaltRequest(record.link,record.quality).toString().toByteArray(Charsets.UTF_8)
@@ -64,7 +68,7 @@ internal object CobaltEngine {
             }}
             val obj=try{JSONObject(bytes.toString(Charsets.UTF_8.name()))}catch(_:org.json.JSONException){throw CobaltFailure(ClipError.COBALT_RESPONSE)}
             cobaltResponse(endpoint,obj)
-        }catch(e:IOException){if(active[id]!==control)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
+        }catch(e:IOException){jobContext.ensureActive();if(active[id]!==control)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
         finally{active.remove(id,control);control.disconnect()}
         val media=when(reply){is CobaltReply.Media->reply;is CobaltReply.Failure->throw CobaltFailure(reply.error)}
         if(!permitted(context,endpoint))throw CobaltFailure(ClipError.COBALT_CONFIG)
@@ -89,7 +93,8 @@ internal object CobaltEngine {
             if(count<=0||size>0&&count!=size)throw NoPlayableVideo()
             if(!tmp.renameTo(file))throw CobaltFailure(ClipError.STORAGE)
             finishFile(file,media.title)
-        }catch(e:IOException){if(active[id]!==tunnel)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
+        }catch(e:IOException){jobContext.ensureActive();if(active[id]!==tunnel)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
         finally{active.remove(id,tunnel);tunnel.disconnect();tmp.delete()}
+        }
     }
 }
