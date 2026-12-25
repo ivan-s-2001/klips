@@ -101,14 +101,14 @@ internal fun UpdateCard(controller: UpdateController) {
     val candidate = controller.candidate
     val message = controller.message
     if (candidate == null && message == null) return
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp)) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = KlipsShapes.banner) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             if (candidate != null) {
-                Text("Обновление ${candidate.versionName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Обновление ${candidate.versionName}", style = Omb.text.cardTitle)
                 Text("История и настройки останутся на месте.", style = MaterialTheme.typography.bodyMedium)
                 if (controller.busy && controller.progress >= 0)
                     LinearProgressIndicator(progress = { controller.progress / 100f }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = controller::downloadOrInstall, enabled = !controller.busy, modifier = Modifier.fillMaxWidth()) {
+                KlipsPillButton(onClick = controller::downloadOrInstall, enabled = !controller.busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (controller.downloaded != null) "Установить обновление" else "Скачать обновление")
                 }
             }

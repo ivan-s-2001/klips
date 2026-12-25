@@ -7,3 +7,16 @@
 Seal и YTDLnis оценивались как альтернативные GPLv3 приложения; код, название и графика этих приложений не заимствовались.
 
 Подробная карта аудита и проверенные хеши первоначальных архивов: [licenses/native-sources.json](licenses/native-sources.json), [статус аудита](licenses/README.md). Публичная публикация до завершения соответствующего исходного комплекта не разрешена. Закрытый debug-кандидат не является стабильным релизом.
+
+## Дизайн, типографика
+
+- OpenMemeBand, исходный commit `cee9eec048529736d842c415d21ecf5612049f84`:
+  цветовая схема, роли типографики и общие UI-компоненты. MIT,
+  Copyright (c) 2026 TouchTechClub and OpenMemeBand contributors.
+  https://github.com/ivan-s-2001/openmemeband
+  Полная лицензия: `licenses/OpenMemeBand-LICENSE.txt`.
+- Nunito (Copyright 2014 The Nunito Project Authors) и Bricolage Grotesque
+  (Copyright 2022 The Bricolage Grotesque Project Authors).
+  Неизменённые TTF из указанного OpenMemeBand commit; SIL OFL 1.1.
+  `licenses/Fonts-OFL-LICENSE.txt`, https://github.com/googlefonts/nunito,
+  https://github.com/ateliertriay/bricolage.

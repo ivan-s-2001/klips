@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,8 +42,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,7 +54,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +74,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -118,10 +115,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(34.dp))
-                    Text(if (page == LibraryPage.VIDEOS) "Клипс" else page.label,
-                        modifier = Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                KlipsRootHeader(if (page == LibraryPage.VIDEOS) "Клипс" else page.label) {
                     if (page == LibraryPage.VIDEOS && savedCount > 0) {
                         IconButton(onClick = { if (searchOpen) closeSearch() else searchOpen = true }) {
                             Icon(painterResource(if (searchOpen) R.drawable.ic_close else R.drawable.ic_search),
@@ -144,6 +138,15 @@ internal fun LibraryHome(notifications: () -> Unit) {
                             }
                         }
                     }
+                    if (page != LibraryPage.SETTINGS) {
+                        IconButton(onClick = { adding = true }, modifier = Modifier.testTag("add-link-action")) {
+                            Surface(color = Omb.colors.primary, shape = KlipsShapes.pill, modifier = Modifier.size(38.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ic_plus), contentDescription = "Добавить ссылку", tint = Omb.colors.onPrimary)
+                                }
+                            }
+                        }
+                    }
                 }
                 if (page == LibraryPage.VIDEOS && searchOpen && savedCount > 0) {
                     TextField(value = query, onValueChange = { query = it.take(100) },
@@ -151,27 +154,19 @@ internal fun LibraryHome(notifications: () -> Unit) {
                         placeholder = { Text("Название или источник") }, singleLine = true,
                         leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
                         trailingIcon = if (query.isNotBlank()) ({ TextButton(onClick = { query = "" }) { Text("Очистить") } }) else null,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent))
+                        shape = KlipsShapes.inner,
+                        colors = klipsFilledFieldColors())
                     LaunchedEffect(Unit) { searchFocus.requestFocus() }
                 }
             }
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Omb.colors.surfaceContainer) {
                 LibraryPage.entries.forEach { target ->
                     NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
                         icon = { Icon(painterResource(target.icon), contentDescription = null) },
-                        label = { Text(target.label) })
+                        label = { Text(target.label, style = Omb.text.navLabel) })
                 }
-            }
-        },
-        floatingActionButton = {
-            if (page != LibraryPage.SETTINGS) FloatingActionButton(onClick = { adding = true }, containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(22.dp)) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = "Добавить ссылку")
             }
         }
     ) { insets ->
@@ -186,8 +181,8 @@ internal fun LibraryHome(notifications: () -> Unit) {
     if (adding) {
         val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = state,
-            containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
+            containerColor = Omb.colors.surface, shape = KlipsShapes.sheet) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = KlipsSpace.gutter, vertical = KlipsSpace.gap)) {
                 DownloadForm("", false, notifications) {
                     pageName = LibraryPage.QUEUE.name
                     adding = false
@@ -210,9 +205,9 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     val savedCount = records.count { it.state == ClipState.DONE }
     val active = records.count { !it.state.terminal }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(minSize = 152.dp),
+        columns = StaggeredGridCells.Adaptive(minSize = if (LocalDensity.current.fontScale >= 1.3f) 188.dp else 132.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 16.dp
     ) {
@@ -220,21 +215,19 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (updater.candidate != null || updater.message != null) UpdateCard(updater)
                 pendingShare?.let { PendingShareCard(it) }
-                if (active > 0) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = showQueue)) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_queue), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text("Загрузки: $active", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 5.dp))
+                if (active > 0) Surface(shape = KlipsShapes.banner, color = Omb.colors.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()) {
+                    KlipsAdaptiveActionRow(Modifier.padding(KlipsSpace.gutter), label = {
+                        Column(verticalArrangement = Arrangement.spacedBy(KlipsSpace.smallGap)) {
+                            Text("Загрузки: $active", color = Omb.colors.onPrimaryContainer, style = Omb.text.cardTitle)
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
-                        TextButton(onClick = showQueue) { Text("Открыть") }
-                    }
+                    }, action = { TextButton(onClick = showQueue) { Text("Открыть") } })
                 }
             }
         }
         if (visible.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
-            if (savedCount == 0) EmptyLibrary(onAdd) else Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+            if (savedCount == 0) EmptyLibrary(onAdd) else Surface(shape = KlipsShapes.banner, color = Omb.colors.surfaceContainer) {
                 Text("Ничего не найдено.", Modifier.padding(22.dp), style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -246,13 +239,14 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
 private fun PendingShareCard(record: ClipRecord) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+    Surface(shape = KlipsShapes.inner, color = MaterialTheme.colorScheme.secondaryContainer) {
+        KlipsAdaptiveActionRow(Modifier.padding(KlipsSpace.gutter), label = {
+            Column {
                 Text(if (record.silent) "Источник без звука" else "Готово к отправке",
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    style = Omb.text.rowTitle)
                 Text(record.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
+        }, action = {
             TextButton(onClick = {
                 val uri = record.uri?.let(Uri::parse) ?: return@TextButton
                 scope.launch {
@@ -263,22 +257,22 @@ private fun PendingShareCard(record: ClipRecord) {
             }, modifier = Modifier.testTag("pending-share-${record.id}")) {
                 Text(if (record.silent) "Отправить без звука" else "Поделиться")
             }
-        }
+        })
     }
 }
 
 @Composable
 private fun EmptyLibrary(onAdd: () -> Unit) {
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = KlipsShapes.hero, color = Omb.colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp)) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = KlipsShapes.group) {
                 Icon(painterResource(R.drawable.ic_library), contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(20.dp).size(34.dp))
             }
-            Text("Ваши видео будут здесь", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Ваши видео будут здесь", style = Omb.text.hero)
             Text("Добавьте ссылку или отправьте ролик в Клипс из другого приложения.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Добавить ссылку") }
+            KlipsPillButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Добавить ссылку") }
         }
     }
 }
@@ -322,7 +316,7 @@ private fun VideoTile(record: ClipRecord) {
     val exists = preview?.exists == true
     val open: () -> Unit = { if (exists) PlayerActivity.open(context, record.id) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(record.aspectRatio).clip(RoundedCornerShape(20.dp)).clickable(enabled = exists, onClick = open)) {
+        Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(record.aspectRatio).clip(KlipsShapes.tile).clickable(enabled = exists, onClick = open)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = record.displayTitle,
                     modifier = Modifier.fillMaxSize().testTag("thumbnail-${record.id}"), contentScale = ContentScale.Crop)
@@ -347,10 +341,10 @@ private fun VideoTile(record: ClipRecord) {
                 }
             }
             record.durationLabel?.let { duration ->
-                Surface(color = Color.Black.copy(alpha = .65f), shape = RoundedCornerShape(7.dp),
+                Surface(color = Color.Black.copy(alpha = .65f), shape = KlipsShapes.badge,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
                     Text(duration, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color.White,
-                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        style = Omb.text.meta.copy(fontFamily = Bricolage))
                 }
             }
         }
@@ -378,18 +372,16 @@ private fun VideoTile(record: ClipRecord) {
 private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
     val active = records.filter { !it.state.terminal }
     val failed = records.filter { it.state in setOf(ClipState.FAILED, ClipState.CANCELED) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (active.isEmpty()) item {
-            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Очередь пуста", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onAdd) { Text("Добавить ссылку") }
-                }
+            KlipsGroup {
+                Text("Очередь пуста", style = Omb.text.cardTitle)
+                TextButton(onClick = onAdd) { Text("Добавить ссылку") }
             }
         }
         items(active, key = { it.id }) { ClipItem(it) }
-        if (failed.isNotEmpty()) item { Text("Не завершились", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        if (failed.isNotEmpty()) item { Text("Не завершились", style = Omb.text.cardTitle) }
         items(failed, key = { it.id }) { ClipItem(it) }
     }
 }
@@ -401,30 +393,24 @@ private fun SettingsPage(updater: UpdateController) {
     val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
     var agreed by remember { mutableStateOf(hasConsent(context)) }
     var showLicenses by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Оформление", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(KlipsSpace.gap)) {
+        KlipsGroup {
+                Text("Оформление", style = Omb.text.cardTitle)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ClipTheme.entries.forEach { mode -> FilterChip(selected = theme == mode, onClick = { ThemePrefs.set(context, mode) }, label = { Text(mode.label) }) }
+                    ClipTheme.entries.forEach { mode -> KlipsChoice(label = mode.label, selected = theme == mode, onClick = { ThemePrefs.set(context, mode) }, onGroup = true) }
                 }
-            }
         }
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (updater.available) Button(onClick = { updater.check(true) }, enabled = !updater.busy, modifier = Modifier.fillMaxWidth()) { Text("Проверить обновления") }
+        KlipsGroup {
+                Text("Версия ${BuildConfig.VERSION_NAME}", style = Omb.text.cardTitle)
+                if (updater.available) KlipsPillButton(onClick = { updater.check(true) }, enabled = !updater.busy, modifier = Modifier.fillMaxWidth()) { Text("Проверить обновления") }
                 else Text("Тестовая сборка. Обновления из Releases доступны в релизной версии.", style = MaterialTheme.typography.bodySmall)
                 UpdateCard(updater)
-            }
         }
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Скачивание", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        KlipsGroup {
+                Text("Скачивание", style = Omb.text.cardTitle)
                 Text("Только свои ролики или с разрешением. Исходные отметки сохраняются.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (agreed) TextButton(onClick = { agreed = false; ClipQueue.revokeConsent(context) }) { Text("Отозвать согласие") }
                 Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
         Text("yt-dlp ${BuildConfig.ENGINE_VERSION} · GPLv3", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { showLicenses = true }) { Text("Лицензии открытого ПО") }
