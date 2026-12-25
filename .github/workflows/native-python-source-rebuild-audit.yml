@@ -1,0 +1,176 @@
+name: Проверка headless CPython и Cryptodome из исходников (ARM64)
+on:
+  push:
+    branches: [license/source-audit]
+    paths: [.github/workflows/native-python-source-rebuild-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: write # only the final internal draft upload; never passed to Docker
+concurrency:
+  group: native-source-rebuild-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/license/source-audit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Preflight pinned Termux source and official builder
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          test "$(df --output=avail -k / | tail -1)" -ge 12000000
+          tx="$RUNNER_TEMP/termux-pinned"
+          git init "$tx"
+          git -C "$tx" remote add origin https://github.com/termux/termux-packages.git
+          git -C "$tx" fetch --depth=1 origin 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+          git -C "$tx" checkout --detach FETCH_HEAD
+          test "$(git -C "$tx" rev-parse HEAD)" = 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+          image=ghcr.io/termux/package-builder
+          digest=sha256:670ab362bcc1d35872370544e2df3d413fb227c9ac15bbb28caa88eb65938dd8
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "Official builder immutable reference: $image@$digest"
+          docker pull --platform linux/amd64 "$image@$digest"
+          docker image inspect --format 'Image config: {{.Id}} {{.Architecture}} {{.Os}}' "$image@$digest"
+          # The pinned 2025 recipes use the original official container layout.
+          # No privileged flag, no runner credentials, no secrets, read-only Klips sources.
+          sudo chown -R 1001:1001 "$tx"
+          docker run --detach --init --name klips-source-review --platform linux/amd64 \
+            --security-opt "seccomp=$tx/scripts/profile.json" \
+            --volume "$tx:/home/builder/termux-packages" \
+            --volume "$GITHUB_WORKSPACE:/src/klips:ro" \
+            --entrypoint /bin/bash "$image@$digest" -c 'sleep infinity'
+          docker exec --user builder klips-source-review bash -lc '
+            set -euo pipefail
+            cd /home/builder/termux-packages
+            test "$(git rev-parse HEAD)" = 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+            export TERMUX_NDK_VERSION_NUM=28 TERMUX_NDK_REVISION=c
+            export NDK="$HOME/lib/android-ndk-r28c"
+            if ! grep -Fxq "Pkg.Revision = 28.2.13676358" "$NDK/source.properties"; then
+              echo "Official image lacks exact NDK r28c; use pinned Termux SDK setup."
+              ./scripts/setup-android-sdk.sh
+            fi
+            grep -Fx "Pkg.Revision = 28.2.13676358" "$NDK/source.properties"
+            command -v python3 git clang java dpkg-deb
+            test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+            test -z "$(git status --porcelain)"
+            bash -n /src/klips/scripts/rebuild-python-runtime-from-source.sh
+            bash /src/klips/scripts/prepare-host-python.sh
+            printf "%s  %s\n" fe2c23834f8bc0b6674e3f38af3cc9b47e7e0dcdbfb271c09870f9a5661a28bd packages/ncurses/build.sh | sha256sum -c -
+            python3 /src/klips/scripts/prepare-narrow-ncurses.py "$PWD"
+            printf "%s  %s\n" 339972e72e6043c4c76e48fdb8242a7c712cb9b3b7fe74cd3d669681c2639582 packages/ncurses/build.sh | sha256sum -c -
+            bash -n packages/ncurses/build.sh
+            printf "%s  %s\n" 6ce511572bdeb84a16abc2bcc470d2ff0f0a2ce4e6eb03590b50462ab030da6c packages/python/build.sh | sha256sum -c -
+            printf "%s  %s\n" f993701621aa807a73fb8e62ae4660fadc366648d3ec26efc5f5c51b9cac0c8b packages/python/python-tkinter.subpackage.sh | sha256sum -c -
+            printf "%s  %s\n" a574e17dbe4ada9cbbfbe6ff59f99e23d56fcae8dad247cbd3f847f05fe369bb packages/fetchmail/fetchmailconf.subpackage.sh | sha256sum -c -
+            python3 /src/klips/scripts/prepare-headless-python.py "$PWD"
+            printf "%s  %s\n" c68badf9283311d4028c85fc4f614a09d50076b019be64cb8483ba4312dfc011 packages/python/build.sh | sha256sum -c -
+            printf "%s  %s\n" 30afcf7bb608cb647823a67c100f5477c7a9667c3db3665ef381cc660d42a777 packages/python/python-tkinter.subpackage.sh | sha256sum -c -
+            printf "%s  %s\n" f65c77afde4865cf92b0f14b72e92821405830c276bc435ddaa493a9dc1e447f packages/fetchmail/fetchmailconf.subpackage.sh | sha256sum -c -
+            for package in python python-pycryptodomex; do
+              order="$(python3 scripts/buildorder.py "packages/$package" packages)"
+              printf "%s\n" "$order"
+              ! grep -Eq "^(tk|xcb-proto|libx11)[[:space:]]" <<< "$order"
+              grep -Eq "^ncurses[[:space:]]" <<< "$order"
+            done
+            git restore -- packages/ncurses/build.sh packages/python/build.sh packages/python/python-tkinter.subpackage.sh packages/fetchmail/fetchmailconf.subpackage.sh
+            test -z "$(git status --porcelain)"
+          '
+          printf 'KLIPS_BUILDER_ENVIRONMENT_ID=%s\n' "$digest" >> "$GITHUB_ENV"
+      - name: Source build (single ABI, bounded 60 min)
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec --user builder \
+            -e KLIPS_BUILDER_ENVIRONMENT_ID="$KLIPS_BUILDER_ENVIRONMENT_ID" \
+            klips-source-review bash -lc '
+            set -euo pipefail
+            export TERMUX_NDK_VERSION_NUM=28 TERMUX_NDK_REVISION=c
+            export NDK="$HOME/lib/android-ndk-r28c"
+            export LC_ALL=C.UTF-8
+            bash /src/klips/scripts/rebuild-python-runtime-from-source.sh \
+              /home/builder/termux-packages /home/builder/klips-source-audit
+            echo "REVIEW ONLY: no runtime verification and no binary publication."
+          '
+      - name: Preserve source-review outputs in an INTERNAL draft only
+        if: always() && !cancelled()
+        timeout-minutes: 10
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REPOSITORY" = ivan-s-2001/klips
+          test "$GITHUB_REF" = refs/heads/license/source-audit
+          dir="$RUNNER_TEMP/klips-review"
+          if ! docker cp klips-source-review:/home/builder/klips-source-audit "$dir"; then
+            echo "No outputs to preserve; logs only."
+            exit 0
+          fi
+          test -d "$dir/debs"
+          depdir="$RUNNER_TEMP/klips-dependency-fallback"
+          if docker cp klips-source-review:/home/builder/termux-packages/output "$depdir" 2>/dev/null; then
+            for pkg in "$depdir"/*.deb; do
+              [[ -f "$pkg" ]] || continue
+              dest="$dir/debs/$(basename "$pkg")"
+              if [[ -f "$dest" ]]; then cmp -s "$pkg" "$dest"; else cp "$pkg" "$dest"; fi
+            done
+          fi
+          # Only fully completed target/dependency packages confirmed by dpkg-deb.
+          # The build may have failed; mark any archive as REVIEW ONLY, NOT A RELEASE.
+          mapfile -d "" packages < <(find "$dir/debs" -maxdepth 1 -type f -name '*.deb' -print0 | sort -z)
+          if (( ${#packages[@]} == 0 )); then echo "No completed packages; logs only."; exit 0; fi
+          (
+            cd "$dir"
+            for pkg in debs/*.deb; do
+              dpkg-deb -f "$pkg" Package Version Architecture Depends
+              dpkg-deb --contents "$pkg" >/dev/null
+            done
+          ) > "$dir/internal-package-inventory.txt"
+          (cd "$dir"; sha256sum debs/*.deb) > "$dir/internal-debs-SHA256SUMS"
+          cat "$dir/internal-package-inventory.txt" "$dir/internal-debs-SHA256SUMS"
+          sha256sum "$dir/termux-recipe.patch"
+          # Leave an unambiguous warning IN the archive itself.
+          printf '%s\n' 'INTERNAL REVIEW ONLY; incomplete source-build artifacts; no APK, no runtime validation, no public distribution.' > "$dir/INTERNAL-REVIEW.txt"
+          bundle="$RUNNER_TEMP/klips-python-arm64-source-review.tar.gz"
+          tar --sort=name -czf "$bundle" -C "$dir" .
+          size="$(stat -c %s "$bundle")"
+          digest="$(sha256sum "$bundle" | cut -d" " -f1)"
+          (( size > 0 && size < 2000000000 ))
+          tag="python-source-review-${GITHUB_SHA}"
+          response="$RUNNER_TEMP/draft.json"
+          # Never publish: create a NEW draft only, then require draft=true before
+          # any upload; no GitHub Actions public artifacts or public release.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Внутренняя проверка Python ARM64 (не релиз)' \
+            -f 'body=Внутренние материалы аудита исходной сборки; возможна неполная сборка. НЕ ПУБЛИКОВАТЬ, НЕ УСТАНАВЛИВАТЬ. Полная лицензионная и Android-проверка не завершена.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          asset="$RUNNER_TEMP/asset.json"
+          curl --fail-with-body --silent --show-error --retry 2 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/gzip" \
+            --data-binary @"$bundle" "$upload?name=$(basename "$bundle")" > "$asset"
+          jq -e --arg hash "sha256:$digest" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+          aid="$(jq -er '.id' "$asset")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --argjson aid "$aid" --arg hash "sha256:$digest" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+          echo "INTERNAL DRAFT VERIFIED: id=$id asset=$aid bytes=$size SHA256=$digest"
+      - name: Public source-only evidence and cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -u
+          docker exec klips-source-review bash -lc 'if test -f /home/builder/klips-source-audit/build.log; then tail -n 35 /home/builder/klips-source-audit/build.log; fi' || true
+          docker rm --force klips-source-review || true
+          echo 'Only source scripts and build evidence are public; native packages, if preserved, remain in an internal draft. No APK, production signing key or public binary release.' >> "$GITHUB_STEP_SUMMARY"
