@@ -2,6 +2,10 @@ package app.falseheat.clips
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.KeyguardManager
+import android.os.PowerManager
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -93,16 +97,39 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+internal class ShareFlowState : ViewModel() {
+    var initialized = false
+    var autoOpen by mutableStateOf(true)
+}
+
 class ShareActivity : ComponentActivity() {
+    private val flowState by viewModels<ShareFlowState>()
+    private var focused by mutableStateOf(false)
+    override fun onStop() {
+        // Rotation retains the ViewModel's decision; leaving the screen does not.
+        if (!isChangingConfigurations && flowState.initialized) flowState.autoOpen = false
+        super.onStop()
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        focused = hasFocus
+    }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shared = if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain")
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty() else ""
+        val queuedId = intent.getStringExtra("queued_id")?.takeIf {
+            runCatching { java.util.UUID.fromString(it).toString() == it }.getOrDefault(false)
+        }
+        // ViewModel survives configuration recreation, but not process death.
+        // Never restore a formerly automatic action after a killed process.
+        if (!flowState.initialized && savedInstanceState != null) flowState.autoOpen = false
+        flowState.initialized = true
         enableEdgeToEdge()
         setContent {
             KlipsTheme {
-                ShareScreen(shared, close = ::finish, notifications = {
+                ShareScreen(this@ShareActivity, shared, queuedId, flowState, focused, close = ::finish, notifications = {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                         val preferences = getSharedPreferences("preferences", Context.MODE_PRIVATE)
                         if (!preferences.getBoolean("notifications_asked", false)) {
@@ -127,13 +154,11 @@ class ShareResultActivity : android.app.Activity() {
             val id = intent.getStringExtra("id")
             if (savedInstanceState != null || id == null ||
                 !runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false)) return
-            val row = ClipStore.get(applicationContext).find(id)
-            val uri = row?.uri?.let(Uri::parse)
-            if (row != null && row.state == ClipState.DONE && uri != null && uri.scheme == "content" && uri.authority == "media" &&
-                ClipGallery.pending(contentResolver, uri) == false) {
-                if (ClipGallery.share(this, uri)) ClipQueue.markShareOpened(this, row.id)
-                else Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
-            } else Toast.makeText(this, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+            when (ClipQueue.openPendingShare(this, id, allowSilent = true)) {
+                PendingShareOpen.OPENED, PendingShareOpen.ALREADY_CLAIMED -> Unit
+                PendingShareOpen.FAILED -> Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
+                else -> Toast.makeText(this, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+            }
         } finally { finish() }
     }
 }
@@ -176,6 +201,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     val parsed = remember(text) { parseSharedClip(text) }
     val link = (parsed as? LinkResult.Accepted)?.link
     val selectedQuality = Quality.valueOf(quality)
+    val immediate = IncomingSharePrefs.get(context) == IncomingShareMode.IMMEDIATE
     LaunchedEffect(Unit) { submitting = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!share) {
@@ -251,7 +277,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 scope.launch {
                     try {
                         saveConsent(context, agreed)
-                        val id = ClipQueue.add(context, link, selectedQuality, sharePending = share)
+                        val id = ClipQueue.add(context, link, selectedQuality, sharePending = true)
                         consentVisible = false
                         onQueued(id)
                         if (!share) text = ""
@@ -259,41 +285,43 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
-        ) { Text(if (submitting) "Добавляем…" else if (share) "Скачать и поделиться" else "Скачать видео", style = Omb.text.cardTitle) }
+        ) { Text(if (submitting) "Добавляем…" else if (share || immediate) "Скачать и поделиться" else "Скачать видео", style = Omb.text.cardTitle) }
 
     }
 }
 
 @Composable
-private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> Unit) {
+private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: String?, flowState: ShareFlowState,
+    focused: Boolean, close: () -> Unit, notifications: () -> Unit) {
     val context = LocalContext.current
     val records = clips()
     val scope = rememberCoroutineScope()
-    var waitingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var autoOpen by rememberSaveable { mutableStateOf(true) }
+    var waitingId by rememberSaveable { mutableStateOf(queuedId) }
     val owner = LocalLifecycleOwner.current
     val lifecycleState by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val row = records.firstOrNull { it.id == waitingId }
-    DisposableEffect(owner, waitingId) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && waitingId != null) autoOpen = false
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(row?.state, lifecycleState, autoOpen) {
-        if (autoOpen && lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && row?.state == ClipState.DONE && row.uri != null && !row.silent) {
-            autoOpen = false
-            if (ClipGallery.share(context, Uri.parse(row.uri))) {
-                ClipQueue.markShareOpened(context, row.id)
-                close()
+    LaunchedEffect(row?.state, lifecycleState, flowState.autoOpen, focused) {
+        // Android background Activity launch restrictions: only a truly visible,
+        // focused, unlocked Activity may open the chooser automatically.
+        val unlocked = !activity.getSystemService(KeyguardManager::class.java).isDeviceLocked
+        val interactive = activity.getSystemService(PowerManager::class.java).isInteractive
+        if (canAutoOpenShare(flowState.autoOpen,
+                lifecycleState == Lifecycle.State.RESUMED && activity.lifecycle.currentState == Lifecycle.State.RESUMED,
+                focused && activity.hasWindowFocus(), unlocked, interactive,
+                row?.state == ClipState.DONE && row.uri != null, row?.silent == true) && row != null) {
+            flowState.autoOpen = false
+            when (ClipQueue.openPendingShare(activity, row.id, allowSilent = false)) {
+                PendingShareOpen.OPENED, PendingShareOpen.ALREADY_CLAIMED -> close()
+                else -> Unit // show explicit action; preserve pending result if start failed
             }
         }
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(KlipsSpace.gutter), verticalArrangement = Arrangement.spacedBy(KlipsSpace.gap)) {
-            KlipsPushedHeader("Клипс") { TextButton(onClick = close) { Text("Закрыть") } }
+            KlipsPushedHeader("Клипс") {
+                TextButton(onClick = close) { Text(if (waitingId != null && row?.state?.terminal != true) "В фон" else "Закрыть") }
+            }
             if (waitingId == null) DownloadForm(shared, true, notifications) { waitingId = it }
             else if (row != null) {
                 val status = when (row.state) {
@@ -316,21 +344,26 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
                 }
                 when (row.state) {
                     ClipState.DONE -> KlipsPillButton(onClick = {
-                        if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) {
-                            ClipQueue.markShareOpened(context, row.id); close()
-                        } else Toast.makeText(context, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+                        when (ClipQueue.openPendingShare(activity, row.id, allowSilent = true)) {
+                            PendingShareOpen.OPENED -> close()
+                            PendingShareOpen.ALREADY_CLAIMED -> {
+                                // Explicit re-share is allowed, but automatic claim does not repeat.
+                                if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) close()
+                            }
+                            else -> Toast.makeText(context, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
+                        }
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                         Text(if (row.silent) "Поделиться без звука" else "Поделиться")
                     }
                     ClipState.FAILED, ClipState.CANCELED -> {
                         KlipsPillButton(onClick = {
-                            autoOpen = true
+                            flowState.autoOpen = true
                             scope.launch(Dispatchers.IO) { ClipQueue.retry(context, row.id) }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Повторить") }
-                        TextButton(onClick = { waitingId = null; autoOpen = true }) { Text("Другая ссылка") }
+                        TextButton(onClick = { waitingId = null; flowState.autoOpen = true }) { Text("Другая ссылка") }
                     }
                     else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Можно закрыть: продолжим в фоне.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (downloadNotificationsAvailable(context)) "Можно закрыть: продолжим в фоне." else "Результат останется в галерее Клипса.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } }) { Text("Отмена") }
                     }
                 }

@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -50,8 +53,8 @@ class LibraryUiTest {
             assertTrue(store.publishing(id, uri.toString(), reservation.displayName, false, "Тестовый ролик", 1, 160, 90))
             runBlocking { ClipGallery.copy(context.contentResolver, uri, source) }
             assertTrue(store.commit(id, uri.toString()) { ClipGallery.publish(context.contentResolver, uri) })
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Тестовый ролик").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Тестовый ролик").assertExists()
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Тестовый ролик", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("Тестовый ролик", useUnmergedTree = true).assertExists()
             compose.onNodeWithText("0:01").assertExists()
             captureCandidateScreenshot("gallery-single.png")
             compose.onNodeWithContentDescription("Поиск видео").performClick()
@@ -59,12 +62,12 @@ class LibraryUiTest {
             compose.onNodeWithText("Ничего не найдено.").assertExists()
             compose.onNodeWithText("Очистить").performClick()
             compose.onNodeWithContentDescription("Закрыть поиск").performClick()
-            compose.onNodeWithTag("video-menu-$id").performClick()
+            compose.onNodeWithTag("video-$id").performTouchInput { longClick() }
             compose.onNodeWithText("Удалить").performClick()
             compose.onNodeWithText("Удалить видео?").assertExists()
             compose.onNodeWithText("Отмена").performClick()
             assertEquals(false, ClipGallery.pending(context.contentResolver, uri))
-            compose.onNodeWithTag("video-menu-$id").performClick()
+            compose.onNodeWithTag("video-$id").performTouchInput { longClick() }
             compose.onNodeWithText("Удалить").performClick()
             compose.onNodeWithText("Удалить", substring = false).performClick()
             compose.waitUntil(10_000) { store.find(id) == null }

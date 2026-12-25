@@ -178,6 +178,7 @@ class NotificationShareTest {
         assertTrue("Grant notification permission only in this isolated emulator run", downloadNotificationsAvailable(context))
         assertTrue(BuildConfig.DEBUG)
         saveConsent(context, false)
+        IncomingSharePrefs.set(context, IncomingShareMode.BACKGROUND)
         assertTrue(store.all().none { it.link.url == url })
         val releaseWorker = CompletableDeferred<Unit>()
         ClipWorker.syntheticDownload = { _, record, dir, progress ->
@@ -223,6 +224,7 @@ class NotificationShareTest {
             awaitTerminalWork(row.id)
         } finally {
             saveConsent(context, false)
+            IncomingSharePrefs.set(context, IncomingShareMode.IMMEDIATE)
             store.all().filter { it.link.url == url }.forEach { row ->
                 if (!row.state.terminal) ClipQueue.cancel(context, row.id)
                 manager.cancel(notificationProgressId(row.id)); manager.cancel(notificationCompletionId(row.id))
@@ -238,6 +240,7 @@ class NotificationShareTest {
         assertTrue("Grant notification permission only in this isolated emulator run", downloadNotificationsAvailable(context))
         assertTrue("Instrumentation fixture must NEVER run inside release", BuildConfig.DEBUG)
         saveConsent(context, false)
+        IncomingSharePrefs.set(context, IncomingShareMode.BACKGROUND)
         val existing = store.all().filter { it.link.url == url }
         assertTrue("Use fresh disposable test data", existing.isEmpty())
         val releaseWorker = CompletableDeferred<Unit>()
@@ -316,6 +319,7 @@ class NotificationShareTest {
             } finally { context.unregisterReceiver(response) }
         } finally {
             saveConsent(context, false)
+            IncomingSharePrefs.set(context, IncomingShareMode.IMMEDIATE)
             store.all().filter { it.link.url == url }.forEach { row ->
                 if (!row.state.terminal) ClipQueue.cancel(context, row.id)
                 manager.cancel(notificationProgressId(row.id)); manager.cancel(notificationCompletionId(row.id))

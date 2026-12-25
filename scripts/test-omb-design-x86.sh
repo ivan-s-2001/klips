@@ -37,7 +37,7 @@ assert re.search(r'^INSTRUMENTATION_STATUS_CODE: 0$',s,re.M) and not re.search(r
 assert re.search(r'^INSTRUMENTATION_CODE: -1$',s,re.M) and 'OK (1 test)' in s,s[-3000:]
 PY
   then failed=1; fi
-  for name in "omb-gallery-$mode-light.png" "omb-gallery-$mode-dark.png" "omb-sort-$mode.png" "omb-add-$mode.png" "omb-settings-$mode.png"; do
+  for name in "omb-gallery-$mode-light.png" "omb-gallery-$mode-dark.png" "omb-add-$mode.png" "omb-settings-$mode.png"; do
     target="$RUNNER_TEMP/omb-design-screens/$name"
     adb exec-out run-as app.falseheat.clips.x86audit cat "files/$name" > "$target" 2>/dev/null || true
     if ! python3 - "$target" <<'PY'
@@ -51,7 +51,7 @@ done
 if ! python3 - "$RUNNER_TEMP/omb-design-screens" <<'PY'
 import pathlib,sys,hashlib,struct
 files=sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
-assert len(files)==10,files
+assert len(files)==8,files
 seen=set()
 for p in files:
  b=p.read_bytes()

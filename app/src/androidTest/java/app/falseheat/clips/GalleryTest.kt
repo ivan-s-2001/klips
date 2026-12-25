@@ -116,7 +116,8 @@ class GalleryTest {
 
     @Test fun shareBackReturnsToIndependentSourceApp() {
         assertFalse("The ordinary fallback suite must not grant notifications", downloadNotificationsAvailable(context))
-        saveConsent(context, true) // consent exists but notifications are denied: must show fallback
+        saveConsent(context, true) // consent exists but notifications are denied in background mode
+        IncomingSharePrefs.set(context, IncomingShareMode.BACKGROUND)
         val action = "app.falseheat.clips.receiver.BACK.${UUID.randomUUID()}"
         val returned = CountDownLatch(1)
         val response = object : BroadcastReceiver() {
@@ -176,6 +177,7 @@ class GalleryTest {
         } finally {
             context.unregisterReceiver(response)
             saveConsent(context, false)
+            IncomingSharePrefs.set(context, IncomingShareMode.IMMEDIATE)
         }
     }
 

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Full 0.1.6 feature integration on the disposable x86 Android 15 emulator.
+set -uo pipefail
+export LC_ALL=C
+test "$(adb get-serialno | tr -d '\r')" = emulator-5554 || exit 1
+test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64 || exit 1
+dir="$RUNNER_TEMP/klips-016-feature-results"
+mkdir -p "$dir"
+failed=0
+restore() {
+  adb shell wm user-rotation lock 0 >/dev/null 2>&1 || true
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+}
+trap restore EXIT
+fresh() {
+  adb shell am force-stop app.falseheat.clips.receiver || return 1
+  for pkg in app.falseheat.clips.x86audit.test app.falseheat.clips.x86audit; do
+    if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then adb uninstall "$pkg" | grep -Fx Success || return 1; fi
+    if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then return 1; fi
+  done
+  adb install -r -t app/build/outputs/apk/debug/app-debug.apk || return 1
+  adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || return 1
+  adb shell pm list instrumentation | grep -F 'app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner' || return 1
+  adb shell pm grant app.falseheat.clips.x86audit android.permission.POST_NOTIFICATIONS || return 1
+  adb shell cmd statusbar collapse || true
+}
+verify_case() {
+  python3 - "$1" "$2" <<'PY'
+import sys,pathlib,re
+f,method=sys.argv[1:]
+t=pathlib.Path(f).read_text(errors='replace')
+assert re.search(r'^INSTRUMENTATION_STATUS: test='+re.escape(method)+r'$',t,re.M),t[-2000:]
+assert len(re.findall(r'^INSTRUMENTATION_STATUS_CODE: 0$',t,re.M))==1 and not re.search(r'^INSTRUMENTATION_STATUS_CODE: -\d+',t,re.M),t[-2000:]
+assert re.search(r'^INSTRUMENTATION_CODE: -1$',t,re.M) and 'OK (1 test)' in t,t[-2000:]
+PY
+}
+run_case() {
+  local mode="$1" klass="$2" method="$3" label="$4"; shift 4
+  if ! fresh; then echo "Fresh install failed: $label"; failed=1; return; fi
+  adb shell am instrument -w -r -e designMode "$mode" -e class "app.falseheat.clips.$klass#$method" app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/$label.txt" || failed=1
+  if verify_case "$dir/$label.txt" "$method"; then echo "ACTUAL FEATURE PASS $label"; else failed=1; fi
+  for name in "$@"; do
+    adb exec-out run-as app.falseheat.clips.x86audit cat "files/$name" > "$dir/$name" 2>/dev/null || true
+    if ! python3 - "$dir/$name" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]);assert p.is_file() and p.stat().st_size>10000 and p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+PY
+    then rm -f "$dir/$name"; failed=1; fi
+  done
+}
+restore
+run_case default AutoShareTest foregroundAutomaticallySharesExactlyOnceAndReturnsToSource auto-foreground auto-share-progress.png
+run_case default AutoShareTest leavingVisibleFlowNeverOpensChooserFromBackground auto-background
+run_case default AutoShareTest activityRecreationKeepsSameQueuedClipAndOneChooser auto-recreation
+run_case default AutoShareTest visibleCancelDoesNotPublishMediaOrChooser auto-cancel
+run_case default AlbumStoreTest membershipIsDurableIdempotentAndDeletingAlbumNeverDeletesMedia album-store
+run_case default AlbumUiTest sourceCollectionsCustomAlbumAndProtectedDeletionKeepFiles album-ui-default albums-overview-default.png albums-custom-detail-default.png
+run_case default PlayerNavigationTest physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip reels-default reels-default.png
+adb shell wm size 720x1280 || failed=1
+adb shell wm density 360 || failed=1
+adb shell settings put system font_scale 1.5 || failed=1
+sleep 3
+run_case small AlbumUiTest sourceCollectionsCustomAlbumAndProtectedDeletionKeepFiles album-ui-small albums-overview-small.png albums-custom-detail-small.png
+run_case small PlayerNavigationTest physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip reels-small reels-small.png
+restore
+adb shell wm user-rotation lock 1 || failed=1
+sleep 3
+run_case landscape PlayerNavigationTest physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip reels-landscape reels-landscape.png
+restore
+# Verify actual screenshot sizes, independence, and landscape rotation.
+if ! python3 - "$dir" <<'PY'
+import hashlib,pathlib,struct,sys
+p=pathlib.Path(sys.argv[1]);files=sorted(p.glob('*.png'))
+assert len(files)==8,files
+seen=set()
+for f in files:
+ b=f.read_bytes();assert b[:8]==b'\x89PNG\r\n\x1a\n' and len(b)>10000,f
+ w,h=struct.unpack('>II',b[16:24])
+ expected=(1920,1080) if 'landscape' in f.name else (720,1280) if 'small' in f.name else (1080,1920)
+ assert (w,h)==expected,(f,w,h)
+ digest=hashlib.sha256(b).hexdigest();assert digest not in seen,f;seen.add(digest)
+ print('REAL FEATURE SCREEN',f.name,w,h,len(b),digest)
+PY
+then failed=1; fi
+# Last, actual application update on same signed x86 test package. Fresh
+# removal occurs BEFORE old version seed, never between old and new.
+restore
+for pkg in app.falseheat.clips.x86audit.test app.falseheat.clips.x86audit; do
+  if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then adb uninstall "$pkg" | grep -Fx Success || failed=1; fi
+done
+if adb install -r -t "$RUNNER_TEMP/klips-013-old.apk" &&
+   adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then
+  adb shell am instrument -w -r -e class 'app.falseheat.clips.UpgradeFrom013SeedTest#seedVersion4MediaAndPreferences' app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/upgrade-seed.txt" || failed=1
+  if verify_case "$dir/upgrade-seed.txt" seedVersion4MediaAndPreferences; then
+    # No uninstall/clear or signer changes here.
+    if adb install -r -t app/build/outputs/apk/debug/app-debug.apk; then
+      adb shell am instrument -w -r -e class 'app.falseheat.clips.UpgradeFrom013VerifyTest#verifyVersion7AlbumMigrationAndExistingMedia' app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/upgrade-verify.txt" || failed=1
+      if verify_case "$dir/upgrade-verify.txt" verifyVersion7AlbumMigrationAndExistingMedia;then echo 'ACTUAL CODE4 TO CODE7 UPGRADE PASS';else failed=1;fi
+    else failed=1;fi
+  else failed=1;fi
+else failed=1;fi
+echo "FEATURE_AND_UPGRADE_EXIT=$failed"
+exit "$failed"
