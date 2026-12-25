@@ -1,0 +1,71 @@
+{
+  "libffmpeg.zip.so": {
+    "aliases": {
+      "usr/lib/libavcodec.so": "libavcodec.so.61.19.101",
+      "usr/lib/libavcodec.so.61": "libavcodec.so.61.19.101",
+      "usr/lib/libavdevice.so": "libavdevice.so.61.3.100",
+      "usr/lib/libavdevice.so.61": "libavdevice.so.61.3.100",
+      "usr/lib/libavfilter.so": "libavfilter.so.10.4.100",
+      "usr/lib/libavfilter.so.10": "libavfilter.so.10.4.100",
+      "usr/lib/libavformat.so": "libavformat.so.61.7.100",
+      "usr/lib/libavformat.so.61": "libavformat.so.61.7.100",
+      "usr/lib/libavutil.so": "libavutil.so.59.39.100",
+      "usr/lib/libavutil.so.59": "libavutil.so.59.39.100",
+      "usr/lib/libpostproc.so": "libpostproc.so.58.3.100",
+      "usr/lib/libpostproc.so.58": "libpostproc.so.58.3.100",
+      "usr/lib/libswresample.so": "libswresample.so.5.3.100",
+      "usr/lib/libswresample.so.5": "libswresample.so.5.3.100",
+      "usr/lib/libswscale.so": "libswscale.so.8.3.100",
+      "usr/lib/libswscale.so.8": "libswscale.so.8.3.100"
+    },
+    "sha256": "bb454f3a9b25e9c49003324d74002bb117703f0522495721b2e760fb7aec0582"
+  },
+  "libpython.zip.so": {
+    "aliases": {
+      "usr/lib/libbz2.so": "libbz2.so.1.0.8",
+      "usr/lib/libbz2.so.1.0": "libbz2.so.1.0.8",
+      "usr/lib/libcrypto.so": "libcrypto.so.3",
+      "usr/lib/libcurses.so": "libncursesw.so.6.5",
+      "usr/lib/libcurses.so.6": "libncursesw.so.6.5",
+      "usr/lib/libcurses.so.6.5": "libncursesw.so.6.5",
+      "usr/lib/libexpat.so": "libexpat.so.1.11.1",
+      "usr/lib/libexpat.so.1": "libexpat.so.1.11.1",
+      "usr/lib/liblzma.so": "liblzma.so.5.8.1",
+      "usr/lib/liblzma.so.5": "liblzma.so.5.8.1",
+      "usr/lib/libncurses.so": "libncursesw.so.6.5",
+      "usr/lib/libncurses.so.6": "libncursesw.so.6.5",
+      "usr/lib/libncurses.so.6.5": "libncursesw.so.6.5",
+      "usr/lib/libncursesw.so": "libncursesw.so.6.5",
+      "usr/lib/libncursesw.so.6": "libncursesw.so.6.5",
+      "usr/lib/libpanel.so": "libpanelw.so.6.5",
+      "usr/lib/libpanel.so.6": "libpanelw.so.6.5",
+      "usr/lib/libpanel.so.6.5": "libpanelw.so.6.5",
+      "usr/lib/libpanelw.so": "libpanelw.so.6.5",
+      "usr/lib/libpanelw.so.6": "libpanelw.so.6.5",
+      "usr/lib/libpython3.12.so": "libpython3.12.so.1.0",
+      "usr/lib/libreadline.so": "libreadline.so.8.3",
+      "usr/lib/libreadline.so.8": "libreadline.so.8.3",
+      "usr/lib/libsqlite3.so": "libsqlite3.so.3.50.4",
+      "usr/lib/libsqlite3.so.0": "libsqlite3.so.3.50.4",
+      "usr/lib/libssl.so": "libssl.so.3",
+      "usr/lib/libtermcap.so": "libncursesw.so.6.5",
+      "usr/lib/libtermcap.so.6": "libncursesw.so.6.5",
+      "usr/lib/libtermcap.so.6.5": "libncursesw.so.6.5",
+      "usr/lib/libtic.so": "libncursesw.so.6.5",
+      "usr/lib/libtic.so.6": "libncursesw.so.6.5",
+      "usr/lib/libtic.so.6.5": "libncursesw.so.6.5",
+      "usr/lib/libtinfo.so": "libncursesw.so.6.5",
+      "usr/lib/libtinfo.so.6": "libncursesw.so.6.5",
+      "usr/lib/libtinfo.so.6.5": "libncursesw.so.6.5",
+      "usr/lib/libz.so": "libz.so.1.3.1",
+      "usr/lib/libz.so.1": "libz.so.1.3.1"
+    },
+    "sha256": "17c099ea863d65039ac7046f8bd6aa0750beca3a7cfd3f15994a908eeed82175"
+  },
+  "executables": {
+    "libpython.so": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",
+    "libffmpeg.so": "cbcc358ab11f6237bfaa44a39f70d0b0ad9e73c9cc6fc2227776cf692da55949",
+    "libffprobe.so": "42ebb3774441c725cbc517af9da079bad7a141fbc1cb2b8049bb3b88fdaa8a24",
+    "libqjs.so": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc"
+  }
+}

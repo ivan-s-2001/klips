@@ -3,7 +3,6 @@ package app.falseheat.clips
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -17,7 +16,7 @@ internal object ClipEngine {
 
     @Synchronized private fun init(context: Context) {
         if (ready) return
-        // The published wrapper's unverified online updater is not used. Install an exact,
+        // The source-recompiled wrapper has no online updater. Install an exact,
         // checksum-pinned executable from the APK before initializing the bundled runtime.
         val dir = File(context.noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}")
         check(dir.mkdirs() || dir.isDirectory)
@@ -35,7 +34,6 @@ internal object ClipEngine {
             } finally { tmp.delete() }
         }
         YoutubeDL.getInstance().init(context.applicationContext)
-        FFmpeg.getInstance().init(context.applicationContext)
         ready = true
     }
 
