@@ -119,7 +119,24 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
 
     @Synchronized fun retry(id: String): Boolean = mutate(id, setOf(ClipState.FAILED, ClipState.CANCELED), ContentValues().apply {
         put("state", ClipState.QUEUED.name); put("progress", -1); putNull("error"); putNull("uri"); putNull("file_name"); put("silent", 0)
+        put("share_pending", 1)
     })
+
+    /** Claim automatic or notification-driven share exactly once across Activities.
+     * Explicit user-selected gallery share remains available independently.
+     */
+    @Synchronized fun claimPendingShare(id: String): Boolean {
+        val record = find(id) ?: return false
+        if (record.state != ClipState.DONE || !record.sharePending) return false
+        return mutate(id, setOf(ClipState.DONE), ContentValues().apply { put("share_pending", 0) })
+    }
+
+    /** Restore the notification/gallery action when the system chooser could not start. */
+    @Synchronized fun restorePendingShare(id: String): Boolean {
+        val record = find(id) ?: return false
+        if (record.state != ClipState.DONE || record.sharePending) return false
+        return mutate(id, setOf(ClipState.DONE), ContentValues().apply { put("share_pending", 1) })
+    }
 
     @Synchronized fun markShareOpened(id: String): Boolean = mutate(id, setOf(ClipState.DONE), ContentValues().apply {
         put("share_pending", 0)

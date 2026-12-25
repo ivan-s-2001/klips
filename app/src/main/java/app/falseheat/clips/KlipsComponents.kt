@@ -40,6 +40,8 @@ internal object KlipsShapes {
     val pill = CircleShape
     // Badge is content overlay, not a card; use a pill with compact text.
     val badge = CircleShape
+    // Dense media differs from navigation/health cards: content, not a container.
+    val mediaCompact = RoundedCornerShape(8.dp)
 }
 
 internal object KlipsSpace {

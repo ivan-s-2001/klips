@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -75,6 +77,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -106,6 +110,23 @@ internal fun LibraryHome(notifications: () -> Unit) {
     var sortName by rememberSaveable { mutableStateOf(preferences.getString("video_sort", VideoSort.NEWEST.name) ?: VideoSort.NEWEST.name) }
     val sort = runCatching { VideoSort.valueOf(sortName) }.getOrDefault(VideoSort.NEWEST)
     var sorting by remember { mutableStateOf(false) }
+    var filterName by rememberSaveable { mutableStateOf(preferences.getString("video_platform_filter", "ALL") ?: "ALL") }
+    val platformFilter = runCatching { GalleryFilter.valueOf(filterName) }.getOrDefault(GalleryFilter.ALL)
+    var gridModeName by rememberSaveable { mutableStateOf(preferences.getString("video_grid_mode", GalleryGridMode.COMPACT.name) ?: GalleryGridMode.COMPACT.name) }
+    val gridMode = runCatching { GalleryGridMode.valueOf(gridModeName) }.getOrDefault(GalleryGridMode.COMPACT)
+    val gridState = rememberLazyStaggeredGridState()
+    val navKey = "$query|${sort.name}|${platformFilter.name}"
+    var lastNavKey by rememberSaveable { mutableStateOf(navKey) }
+    LaunchedEffect(navKey) {
+        if (lastNavKey != navKey) {
+            lastNavKey = navKey
+            gridState.scrollToItem(0)
+        }
+    }
+    fun setFilter(value: GalleryFilter) {
+        filterName = value.name
+        preferences.edit().putString("video_platform_filter", value.name).apply()
+    }
     val focus = LocalFocusManager.current
     val searchFocus = remember { FocusRequester() }
     fun closeSearch() { focus.clearFocus(); searchOpen = false; query = "" }
@@ -123,9 +144,11 @@ internal fun LibraryHome(notifications: () -> Unit) {
                         }
                         Box {
                             IconButton(onClick = { sorting = true }) {
-                                Icon(painterResource(R.drawable.ic_sort), contentDescription = "Сортировка видео")
+                                Icon(painterResource(R.drawable.ic_sort), contentDescription = "Сортировка видео",
+                                    tint = if (platformFilter != GalleryFilter.ALL) Omb.colors.primary else Omb.colors.text)
                             }
                             DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                                DropdownMenuItem(text = { Text("Порядок", style = Omb.text.meta, color = Omb.colors.primary) }, enabled = false, onClick = {})
                                 VideoSort.entries.forEach { option ->
                                     DropdownMenuItem(text = {
                                         Text(option.label, fontWeight = if (option == sort) FontWeight.Bold else FontWeight.Normal)
@@ -134,6 +157,21 @@ internal fun LibraryHome(notifications: () -> Unit) {
                                         preferences.edit().putString("video_sort", sortName).apply()
                                         sorting = false
                                     })
+                                }
+                                androidx.compose.material3.HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Источник", style = Omb.text.meta, color = Omb.colors.primary) }, enabled = false, onClick = {})
+                                GalleryFilter.entries.filter { value ->
+                                    value == GalleryFilter.ALL || value == platformFilter ||
+                                        records.any { it.state == ClipState.DONE && matchesGalleryFilter(it.link, value) }
+                                }.forEach { value ->
+                                    DropdownMenuItem(text = { Text(value.label, fontWeight = if (platformFilter == value) FontWeight.Bold else FontWeight.Normal) },
+                                        onClick = { setFilter(value); sorting = false })
+                                }
+                                androidx.compose.material3.HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Размер миниатюр", style = Omb.text.meta, color = Omb.colors.primary) }, enabled = false, onClick = {})
+                                GalleryGridMode.entries.forEach { mode ->
+                                    DropdownMenuItem(text = { Text(mode.label, fontWeight = if (gridMode == mode) FontWeight.Bold else FontWeight.Normal) },
+                                        onClick = { gridModeName = mode.name; preferences.edit().putString("video_grid_mode", mode.name).apply(); sorting = false })
                                 }
                             }
                         }
@@ -158,6 +196,12 @@ internal fun LibraryHome(notifications: () -> Unit) {
                         colors = klipsFilledFieldColors())
                     LaunchedEffect(Unit) { searchFocus.requestFocus() }
                 }
+                if (page == LibraryPage.VIDEOS && platformFilter != GalleryFilter.ALL) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(platformFilter.label, modifier = Modifier.weight(1f), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
+                        TextButton(onClick = { setFilter(GalleryFilter.ALL) }) { Text("Сбросить фильтр") }
+                    }
+                }
             }
         },
         bottomBar = {
@@ -172,7 +216,8 @@ internal fun LibraryHome(notifications: () -> Unit) {
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             when (page) {
-                LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
+                LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, platformFilter, gridMode, gridState,
+                    onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
                 LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
                 LibraryPage.SETTINGS -> SettingsPage(updater)
             }
@@ -183,9 +228,11 @@ internal fun LibraryHome(notifications: () -> Unit) {
         ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = state,
             containerColor = Omb.colors.surface, shape = KlipsShapes.sheet) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = KlipsSpace.gutter, vertical = KlipsSpace.gap)) {
-                DownloadForm("", false, notifications, onClose = { adding = false }) {
+                DownloadForm("", false, notifications, onClose = { adding = false }) { id ->
                     pageName = LibraryPage.QUEUE.name
                     adding = false
+                    if (IncomingSharePrefs.get(context) == IncomingShareMode.IMMEDIATE)
+                        context.startActivity(Intent(context, ShareActivity::class.java).putExtra("queued_id", id))
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -195,21 +242,26 @@ internal fun LibraryHome(notifications: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort, onAdd: () -> Unit, showQueue: () -> Unit) {
+private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort,
+    filter: GalleryFilter, gridMode: GalleryGridMode, gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
+    onAdd: () -> Unit, showQueue: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val noNotifications = remember(lifecycle, records) { !downloadNotificationsAvailable(context) }
     val pendingShare = records.firstOrNull { it.state == ClipState.DONE && it.sharePending && it.uri != null }.takeIf { noNotifications }
-    val visible = remember(records, query, sort) { libraryVideos(records, query, sort) }
+    val visible = remember(records, query, sort, filter) { filteredGalleryVideos(records, query, sort, filter) }
+    val sections = remember(visible, sort) { gallerySections(visible, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
     val active = records.count { !it.state.terminal }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(minSize = if (LocalDensity.current.fontScale >= 1.3f) 188.dp else 132.dp),
+        columns = StaggeredGridCells.Adaptive(minSize = if (gridMode == GalleryGridMode.COMPACT) 105.dp
+            else if (LocalDensity.current.fontScale >= 1.3f) 188.dp else 152.dp),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalItemSpacing = 16.dp
+        horizontalArrangement = Arrangement.spacedBy(if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp),
+        verticalItemSpacing = if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp
     ) {
         if (updater.candidate != null || updater.message != null || active > 0 || pendingShare != null) item(span = StaggeredGridItemSpan.FullLine) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,7 +283,16 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
                 Text("Ничего не найдено.", Modifier.padding(22.dp), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        items(visible, key = { it.id }) { row -> VideoTile(row) }
+        sections.forEach { section ->
+            if (section.label != null) item(key = "date-${section.key}", span = StaggeredGridItemSpan.FullLine) {
+                Text(section.label, style = Omb.text.cardTitle, color = Omb.colors.text,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            }
+            items(section.records, key = { it.id }) { row ->
+                VideoTile(row, compact = gridMode == GalleryGridMode.COMPACT,
+                    open = { PlayerActivity.open(context, row.id, query, sort, filter) })
+            }
+        }
     }
 }
 
@@ -303,8 +364,9 @@ private object GalleryPreviews {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoTile(record: ClipRecord) {
+private fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by rememberSaveable(record.id) { mutableStateOf(false) }
@@ -314,26 +376,21 @@ private fun VideoTile(record: ClipRecord) {
         value = record.uri?.let { withContext(Dispatchers.IO) { GalleryPreviews.get(context, it) } }
     }
     val exists = preview?.exists == true
-    val open: () -> Unit = { if (exists) PlayerActivity.open(context, record.id) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(record.aspectRatio).clip(KlipsShapes.tile).clickable(enabled = exists, onClick = open)) {
+    Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(if (compact) 1f else record.aspectRatio)
+        .clip(if (compact) KlipsShapes.mediaCompact else KlipsShapes.inner)
+        .semantics { contentDescription = record.displayTitle + (if(record.silent) ", без звука" else "") + (if(preview?.exists == false) ", файл недоступен" else "") }
+        .combinedClickable(onClickLabel = "Открыть видео", onLongClickLabel = "Действия с видео",
+            onClick = { if (exists) open() }, onLongClick = { menu = true })) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-                if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = record.displayTitle,
+                if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = null,
                     modifier = Modifier.fillMaxSize().testTag("thumbnail-${record.id}"), contentScale = ContentScale.Crop)
                 else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
+                    if (preview?.exists == false) Text("Нет файла", style = Omb.text.meta, color = Omb.colors.textSecondary)
+                    else Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
                 }
             }
             SourceBadge(record.link, Modifier.align(Alignment.TopStart).padding(7.dp))
-            Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("video-menu-${record.id}")) {
-                    Surface(color = Color.Black.copy(alpha = .45f), shape = CircleShape, modifier = Modifier.size(28.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_more), contentDescription = "Действия с видео",
-                                tint = Color.White, modifier = Modifier.size(17.dp))
-                        }
-                    }
-                }
+            Box(Modifier.align(Alignment.TopEnd)) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
                     DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
@@ -348,11 +405,12 @@ private fun VideoTile(record: ClipRecord) {
                         style = Omb.text.meta.copy(fontFamily = Bricolage))
                 }
             }
-        }
-        Text(record.displayTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        if (preview?.exists == false || record.silent) Text(
-            if (preview?.exists == false) "Файл недоступен" else "Без звука",
-            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            if (record.silent) Surface(color = Color.Black.copy(alpha = .7f), shape = KlipsShapes.badge,
+                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(23.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_muted), contentDescription = "Без звука", tint = Color.White, modifier = Modifier.size(15.dp))
+                }
+            }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { if (!deleting) confirm = false },
@@ -395,6 +453,7 @@ private fun SettingsPage(updater: UpdateController) {
     val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
     var agreed by remember { mutableStateOf(hasConsent(context)) }
     var showLicenses by remember { mutableStateOf(false) }
+    var shareMode by remember { mutableStateOf(IncomingSharePrefs.get(context)) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(KlipsSpace.gap)) {
         KlipsGroup {
                 Text("Оформление", style = Omb.text.cardTitle)
@@ -407,6 +466,21 @@ private fun SettingsPage(updater: UpdateController) {
                 if (updater.available) KlipsPillButton(onClick = { updater.check(true) }, enabled = !updater.busy, modifier = Modifier.fillMaxWidth()) { Text("Проверить обновления") }
                 else Text("Тестовая сборка. Обновления из Releases доступны в релизной версии.", style = MaterialTheme.typography.bodySmall)
                 UpdateCard(updater)
+        }
+        KlipsGroup {
+            Text("После загрузки", style = Omb.text.cardTitle)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(KlipsSpace.smallGap)) {
+                IncomingShareMode.entries.forEach { mode ->
+                    KlipsChoice(label = mode.label, selected = mode == shareMode, onClick = {
+                        shareMode = mode
+                        IncomingSharePrefs.set(context, mode)
+                    }, onGroup = true)
+                }
+            }
+            Text(if (shareMode == IncomingShareMode.IMMEDIATE)
+                "Пока Клипс открыт, меню отправки появится само. Если закрыть экран — уведомление."
+                else "Клипс не открывается. Нажмите «Поделиться» в уведомлении.",
+                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
         KlipsGroup {
                 Text("Скачивание", style = Omb.text.cardTitle)

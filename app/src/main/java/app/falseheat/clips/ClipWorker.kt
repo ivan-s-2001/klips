@@ -47,6 +47,8 @@ internal fun downloadNotificationsAvailable(context: Context): Boolean {
         manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 }
 
+internal enum class PendingShareOpen { OPENED, ALREADY_CLAIMED, SILENT, UNAVAILABLE, FAILED }
+
 internal object ClipQueue {
     private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     fun enqueue(context: Context, id: String, replace: Boolean = false, quick: Boolean = false) {
@@ -59,14 +61,14 @@ internal object ClipQueue {
 
     /** Called only by the explicit no-display share Activity. Persist before
      * returning to the source; active duplicate shares use the same durable row. */
-    fun addFromShare(context: Context, link: ClipLink, quality: Quality): String {
-        check(hasConsent(context) && downloadNotificationsAvailable(context))
+    fun addFromShare(context: Context, link: ClipLink, quality: Quality, requireNotifications: Boolean = true): String {
+        check(hasConsent(context) && (!requireNotifications || downloadNotificationsAvailable(context)))
         val db = ClipStore.get(context)
         val id = db.create(link, quality, sharePending = true)
         try {
             // Post an immediate queue notification without waiting for network/worker scheduling.
             // Never replace an active job's progress with an indeterminate queued state.
-            if (db.find(id)?.state == ClipState.QUEUED) {
+            if (db.find(id)?.state == ClipState.QUEUED && downloadNotificationsAvailable(context)) {
                 val manager = context.getSystemService(NotificationManager::class.java)
                 ensureDownloadChannel(manager)
                 runCatching { manager.notify(notificationId(id), downloadProgressNotification(context, id, -1, queued = true)) }
@@ -90,6 +92,28 @@ internal object ClipQueue {
     suspend fun recover(context: Context) = withContext(Dispatchers.IO) {
         if (!hasConsent(context)) return@withContext
         ClipStore.get(context).all().filter { !it.state.terminal }.forEach { enqueue(context, it.id) }
+    }
+
+    /** Called only by foreground ShareActivity or direct user-tapped notification Activity.
+     * Durable claim prevents two activities or a rotation from opening two choosers.
+     * On start failure restore the original pending action. If Android kills the
+     * process between claim and launch, the clip remains explicitly shareable in Gallery.
+     */
+    fun openPendingShare(activity: android.app.Activity, id: String, allowSilent: Boolean): PendingShareOpen {
+        val db = ClipStore.get(activity.applicationContext)
+        val row = db.find(id) ?: return PendingShareOpen.UNAVAILABLE
+        val uri = row.uri?.let(Uri::parse) ?: return PendingShareOpen.UNAVAILABLE
+        if (row.state != ClipState.DONE || uri.scheme != "content" || uri.authority != "media" ||
+            ClipGallery.pending(activity.contentResolver, uri) != false) return PendingShareOpen.UNAVAILABLE
+        if (row.silent && !allowSilent) return PendingShareOpen.SILENT
+        if (!db.claimPendingShare(id)) return PendingShareOpen.ALREADY_CLAIMED
+        return if (ClipGallery.share(activity, uri)) {
+            activity.getSystemService(NotificationManager::class.java).cancel(notificationId(id) xor 0x20000000)
+            PendingShareOpen.OPENED
+        } else {
+            if (db.restorePendingShare(id)) postCompletionNotification(activity.applicationContext, id, row.silent)
+            PendingShareOpen.FAILED
+        }
     }
 
     fun markShareOpened(context: Context, id: String) {
@@ -149,14 +173,11 @@ private fun ensureDownloadChannel(manager: NotificationManager) {
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки Клипс", NotificationManager.IMPORTANCE_LOW))
 }
 
-/** yt-dlp may reset the reported percentage between media streams.
- * Show monotonic, bounded progress; only the validated merged result reaches 100.
- */
+/** yt-dlp may reset the reported percentage between media streams. */
 internal fun nextDisplayProgress(previous: Int, raw: Int, finished: Boolean = false): Int? {
     val next = if (finished) 100 else raw.coerceIn(0, 99)
     return next.takeIf { it > previous }
 }
-
 private fun downloadProgressNotification(context: Context, id: String, percent: Int, queued: Boolean = false): Notification {
     // Include a unique intent data URI to avoid PendingIntent identity collisions.
     val intent = Intent(context, CancelDownloadReceiver::class.java).putExtra("id", id)
@@ -172,6 +193,26 @@ private fun downloadProgressNotification(context: Context, id: String, percent: 
 internal fun shareResultIntent(context: Context, id: String): Intent =
     Intent(context, ShareResultActivity::class.java).putExtra("id", id)
         .setData(Uri.parse("klips://share-result/$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+private fun postCompletionNotification(context: Context, id: String, silent: Boolean) {
+    val db = ClipStore.get(context)
+    if (db.find(id)?.sharePending != true) return
+    val manager = context.getSystemService(NotificationManager::class.java)
+    ensureDownloadChannel(manager)
+    val intent = shareResultIntent(context, id)
+    val share = PendingIntent.getActivity(context, notificationId(id), intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT)
+    val action = if (silent) "Поделиться без звука" else "Поделиться видео"
+    val completionId = notificationId(id) xor 0x20000000
+    runCatching {
+        manager.notify(completionId, NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_download).setContentTitle(if (silent) "Источник только без звука" else "Видео сохранено")
+            .setContentText(action).setContentIntent(share).setAutoCancel(true).addAction(0, action, share).build())
+        // A visible Activity can claim the durable row between DB commit and
+        // posting. Never leave a stale clickable completion behind.
+        if (db.find(id)?.sharePending != true) manager.cancel(completionId)
+    }
+}
 
 class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     private val ctx = applicationContext
@@ -308,19 +349,7 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
     private fun progressNotification(id: String, percent: Int): Notification =
         downloadProgressNotification(ctx, id, percent)
 
-    private fun finished(id: String, silent: Boolean) {
-        channel()
-        // The user taps the notification before a trusted, non-exported Activity opens a chooser.
-        // WorkManager never starts an Activity from the background.
-        val intent = shareResultIntent(ctx, id)
-        val share = PendingIntent.getActivity(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT)
-        val action = if (silent) "Поделиться без звука" else "Поделиться видео"
-        runCatching {
-            manager.notify(notificationId(id) xor 0x20000000, NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_download).setContentTitle(if (silent) "Источник только без звука" else "Видео сохранено")
-                .setContentText(action).setContentIntent(share).setAutoCancel(true).addAction(0, action, share).build())
-        }
-    }
+    private fun finished(id: String, silent: Boolean) = postCompletionNotification(ctx, id, silent)
 
     private fun failed(id: String, error: ClipError) {
         channel()
