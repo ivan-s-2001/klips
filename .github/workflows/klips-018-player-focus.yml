@@ -1,4 +1,4 @@
-name: "Клипс 0.1.8 — реальный Reels: восстановление декодера и адаптивный landscape"
+name: "Клипс 0.1.8 — реальный Reels: восстановление декодера, x86 preflight и landscape"
 on:
   push:
     branches: [test/klips-0.1.8-player-focus]
