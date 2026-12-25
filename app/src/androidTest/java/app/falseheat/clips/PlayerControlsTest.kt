@@ -187,6 +187,19 @@ class PlayerControlsTest {
                     view!=null && duration>0 && !view.isPlaying &&
                         abs((view.currentPosition.toFloat()/duration)-.8f)<.27f
                 }
+                // Real horizontal drag on the same visible slider, not an
+                // internal seek method. It must not page vertically or resume.
+                val scrubBounds=Rect().also{find("Перемотка видео").getBoundsInScreen(it)}
+                assertFalse(scrubBounds.isEmpty)
+                val fromX=scrubBounds.left+(scrubBounds.width()*.78f).toInt()
+                val toX=scrubBounds.left+(scrubBounds.width()*.25f).toInt()
+                shell("input swipe $fromX ${scrubBounds.centerY()} $toX ${scrubBounds.centerY()} 250")
+                waitState("Physical scrub seeks actual paused decoder without paging") {
+                    val view=it.activeVideoView
+                    val duration=view?.duration?:0
+                    it.currentClipId==first&&view!=null&&duration>0&&!view.isPlaying&&
+                        abs((view.currentPosition.toFloat()/duration)-.25f)<.25f
+                }
                 captureCandidateScreenshot("reels-controls-$mode-paused-seek.png")
                 shell("input tap ${w/2} ${h/2}")
                 waitRate(1.5f)
