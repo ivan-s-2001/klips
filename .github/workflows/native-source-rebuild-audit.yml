@@ -1,0 +1,100 @@
+name: Проверка сборки движка из исходников (ARM64)
+on:
+  push:
+    branches: [license/source-audit]
+    paths: [.github/workflows/native-source-rebuild-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-source-rebuild-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/license/source-audit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Preflight pinned Termux source and official builder
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          test "$(df --output=avail -k / | tail -1)" -ge 12000000
+          tx="$RUNNER_TEMP/termux-pinned"
+          git init "$tx"
+          git -C "$tx" remote add origin https://github.com/termux/termux-packages.git
+          git -C "$tx" fetch --depth=1 origin 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+          git -C "$tx" checkout --detach FETCH_HEAD
+          test "$(git -C "$tx" rev-parse HEAD)" = 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+          image=ghcr.io/termux/package-builder
+          digest="$(docker buildx imagetools inspect "$image:latest" | awk '/^Digest:/ {print $2; exit}')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "Official builder immutable reference: $image@$digest"
+          docker pull --platform linux/amd64 "$image@$digest"
+          docker image inspect --format 'Image config: {{.Id}} {{.Architecture}} {{.Os}}' "$image@$digest"
+          # The pinned 2025 recipes use the original official container layout.
+          # No privileged flag, no runner credentials, no secrets, read-only Klips sources.
+          sudo chown -R 1001:1001 "$tx"
+          docker run --detach --init --name klips-source-review --platform linux/amd64 \
+            --security-opt "seccomp=$tx/scripts/profile.json" \
+            --volume "$tx:/home/builder/termux-packages" \
+            --volume "$GITHUB_WORKSPACE:/src/klips:ro" \
+            --entrypoint /bin/bash "$image@$digest" -c 'sleep infinity'
+          docker exec --user builder klips-source-review bash -lc '
+            set -euo pipefail
+            cd /home/builder/termux-packages
+            test "$(git rev-parse HEAD)" = 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
+            export TERMUX_NDK_VERSION_NUM=28 TERMUX_NDK_REVISION=c
+            export NDK="$HOME/lib/android-ndk-r28c"
+            if ! grep -Fxq "Pkg.Revision = 28.2.13676358" "$NDK/source.properties"; then
+              echo "Official image lacks exact NDK r28c; use pinned Termux SDK setup."
+              ./scripts/setup-android-sdk.sh
+            fi
+            grep -Fx "Pkg.Revision = 28.2.13676358" "$NDK/source.properties"
+            command -v python3 git clang java dpkg-deb
+            test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+            git status --porcelain
+          '
+          printf 'KLIPS_BUILDER_ENVIRONMENT_ID=%s\n' "$digest" >> "$GITHUB_ENV"
+      - name: Source build (single ABI, bounded 55 min)
+        timeout-minutes: 55
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec --user builder \
+            -e KLIPS_BUILDER_ENVIRONMENT_ID="$KLIPS_BUILDER_ENVIRONMENT_ID" \
+            klips-source-review bash -lc '
+            set -euo pipefail
+            export TERMUX_NDK_VERSION_NUM=28 TERMUX_NDK_REVISION=c
+            export NDK="$HOME/lib/android-ndk-r28c"
+            export LC_ALL=C.UTF-8
+            bash /src/klips/scripts/rebuild-native-runtime-from-source.sh narrow aarch64 \
+              /home/builder/termux-packages /home/builder/klips-source-audit
+            cd /home/builder/klips-source-audit
+            cat termux-commit.txt builder-image-digest.txt ndk-source.properties build-mode
+            cat termux-recipe.patch package-inventory.txt debs-SHA256SUMS
+            python3 - <<PY
+          from pathlib import Path
+          import subprocess
+          expected={"ffmpeg","python","quickjs","python-pycryptodomex","ca-certificates"}
+          actual={subprocess.check_output(["dpkg-deb","-f",str(p),"Package"],text=True).strip() for p in Path("debs").glob("*.deb")}
+          missing=expected-actual
+          assert not missing, f"Missing packages: {missing}"
+          print("SOURCE-BUILD-PACKAGES: 5/5")
+          print("Total rebuilt packages:", len(actual))
+          PY
+            echo "REVIEW ONLY: no runtime verification and no binary publication."
+          '
+      - name: Public source-only evidence and cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -u
+          docker exec klips-source-review bash -lc 'if test -f /home/builder/klips-source-audit/build.log; then tail -n 35 /home/builder/klips-source-audit/build.log; fi' || true
+          docker rm --force klips-source-review || true
+          echo 'Only source scripts and build evidence are public; no APK, native binary or signing keys uploaded.' >> "$GITHUB_STEP_SUMMARY"
