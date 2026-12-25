@@ -18,7 +18,7 @@ public final class ReceiveVideoActivity extends Activity {
         String action = incoming.getStringExtra("responseAction");
         String target = incoming.getStringExtra("responsePackage");
         if (action == null || !action.startsWith("app.falseheat.clips.receiver.RESULT.") ||
-                !("app.falseheat.clips.debug".equals(target) || "app.falseheat.clips".equals(target))) {
+                !("app.falseheat.clips.debug".equals(target) || "app.falseheat.clips".equals(target) || "app.falseheat.clips.x86audit".equals(target))) {
             finish();
             return;
         }

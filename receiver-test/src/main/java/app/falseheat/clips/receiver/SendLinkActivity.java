@@ -21,13 +21,13 @@ public final class SendLinkActivity extends Activity {
         if (!sent) {
             sent = true;
             Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .setComponent(new ComponentName("app.falseheat.clips.debug", "app.falseheat.clips.ShareActivity"))
+                .setComponent(new ComponentName("app.falseheat.clips.x86audit", "app.falseheat.clips.ShareActivity"))
                 .putExtra(Intent.EXTRA_TEXT, "https://www.instagram.com/share/ExampleToken9");
             startActivity(share); // no NEW_TASK: recipient is placed in this source task
         } else if (paused) {
             String action = getIntent().getStringExtra("responseAction");
             if (action != null && action.startsWith("app.falseheat.clips.receiver.BACK.")) {
-                sendBroadcast(new Intent(action).setPackage("app.falseheat.clips.debug"));
+                sendBroadcast(new Intent(action).setPackage("app.falseheat.clips.x86audit"));
             }
             finish();
         }

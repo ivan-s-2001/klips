@@ -1,0 +1,179 @@
+name: Клипс — настоящий Android 15 x86_64 из исходно собранного runtime
+on:
+  push:
+    branches: [test/selfbuilt-x86]
+    paths: [.github/workflows/selfbuilt-x86-android.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/test/selfbuilt-x86'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      KLIPS_VERSION_CODE: '2'
+      KLIPS_VERSION_NAME: 0.1.1-x86-audit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact already source-built x86 runtime
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          work="$RUNNER_TEMP/klips-x86-input"
+          mkdir "$work"
+          while read -r rid aid size sha name dest; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$work/$rid.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" --arg name "$name" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size and .name == $name)' "$work/$rid.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 1 --max-time 120 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$work/$dest"
+            test "$(stat -c %s "$work/$dest")" = "$size"
+            printf '%s  %s\n' "$sha" "$work/$dest" | sha256sum -c -
+          done <<'ASSETS'
+          497427452 941173276 35752772 150eca43914015cfde2978267f10ba3b179d0f1f8b850ae1f5e32914ba703d83 x86-staged-runtime.tar.gz runtime.tar.gz
+          497427452 941170546 24756 75e628a3ddd419d4871fc8029f4c9bea4876da89b65a2ae08ea7cb6e9d2aca21 x86-runtime-inputs.generated.json x86-runtime-inputs.generated.json
+          497386817 940954253 145366 c907177984f578d75107249ca21a824f57ee8b47aaa3d8f5e952270319025f6b JAVA-RUNTIME-GRAPH.json arm-debug-graph.json
+          ASSETS
+          out="$RUNNER_TEMP/klips-x86-runtime"
+          mkdir "$out"
+          python3 - "$work/runtime.tar.gz" "$out" <<'PY'
+          import tarfile,sys,pathlib
+          with tarfile.open(sys.argv[1]) as t:
+              entries=t.getmembers()
+              assert len(entries)<500
+              assert all(x.isfile() or x.isdir() for x in entries)
+              assert all(not pathlib.PurePosixPath(x.name).is_absolute() and '..' not in pathlib.PurePosixPath(x.name).parts for x in entries)
+              t.extractall(sys.argv[2],filter='data')
+          PY
+          printf '%s  %s\n' d55d6df89fc7b93ca34cec3508625ae24d065b8428ecd5a4e68fac1d080dc40b "$out/RUNTIME-REVIEW.json" | sha256sum -c -
+          python3 scripts/verify-staged-x86-runtime.py "$out"
+          python3 scripts/make-x86-wrapper-layout.py "$out" app/src/main/assets/selfbuilt-runtime-layout.json
+          cp "$work/x86-runtime-inputs.generated.json" licenses/x86-runtime-inputs.generated.json
+          python3 scripts/check-selfbuilt-wrapper.py
+          echo "KLIPS_SELFBUILT_RUNTIME_DIR=$out" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Exact releaseRuntimeClasspath source and embedded notices (no stable APK)
+        id: license
+        timeout-minutes: 8
+        env:
+          KLIPS_LICENSE_CONFIGURATION: releaseRuntimeClasspath
+          KLIPS_JAVA_LICENSE_OUT: ${{ runner.temp }}/klips-release-license
+        run: |
+          set -euo pipefail
+          ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory :app:prepareReleaseRuntimeNotices
+          python3 scripts/verify-runtime-notice-assets.py "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" app/build/generated/runtime-notice-assets/release
+          python3 - "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" <<'PY'
+          import sys,json
+          g=json.load(open(sys.argv[1]))
+          assert g['configuration']=='releaseRuntimeClasspath' and g['publicReleaseAllowed'] is False
+          assert not any('youtubedl-android:' in x['coordinate'] for x in g['components'])
+          print('RELEASE RUNTIME GRAPH',len(g['components']),'components;',sum(len(x['notices']) for x in g['components']),'actual notices; release gate remains false')
+          PY
+      - name: Build and verify x86 test APK (not published)
+        id: build
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 scripts/check_manifest.py
+          ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :receiver-test:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify-selfbuilt-x86-apk.py --apk "$apk" --staging "$KLIPS_SELFBUILT_RUNTIME_DIR" --layout app/src/main/assets/selfbuilt-runtime-layout.json --out "$RUNNER_TEMP/X86-APK-STATIC-REVIEW.json"
+          python3 scripts/verify-runtime-notice-assets.py "$RUNNER_TEMP/klips-x86-input/arm-debug-graph.json" "$apk"
+          bt="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$bt" verify --verbose --print-certs "$apk"
+          "${bt%/*}/aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/x86-version.txt"
+          grep -F "package: name='app.falseheat.clips.x86audit' versionCode='2' versionName='0.1.1-x86-audit'" "$RUNNER_TEMP/x86-version.txt"
+          grep -F "native-code: 'x86_64'" "$RUNNER_TEMP/x86-version.txt"
+          python3 scripts/test_local_engine.py app/build/generated/engine/yt-dlp
+          ./gradlew --stop
+      - name: Free disposable CI space and enable KVM
+        run: |
+          df -h "$HOME"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - id: emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4G
+          ram-size: 3072M
+          emulator-boot-timeout: 300
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/test-selfbuilt-x86-android.sh
+      - name: Print actual test case results, fail closed on missing
+        if: always() && !cancelled()
+        env:
+          EMULATOR: ${{ steps.emulator.conclusion }}
+        run: |
+          if [[ "$EMULATOR" == success ]]; then python3 scripts/print-android-results.py --require; else python3 scripts/print-android-results.py; fi
+      - name: Preserve license and actual test reports only in INTERNAL draft
+        if: always() && !cancelled() && steps.license.conclusion == 'success'
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EMULATOR: ${{ steps.emulator.conclusion }}
+          BUILD: ${{ steps.build.conclusion }}
+          LICENSE: ${{ steps.license.conclusion }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REF" = refs/heads/test/selfbuilt-x86
+          dir="$RUNNER_TEMP/x86-test-reports"
+          mkdir "$dir"
+          cp "$RUNNER_TEMP/klips-release-license/JAVA-RUNTIME-GRAPH.json" "$dir/RELEASE-JAVA-RUNTIME-GRAPH.json"
+          tar --sort=name -czf "$dir/release-license-evidence.tar.gz" -C "$RUNNER_TEMP" klips-release-license -C "$GITHUB_WORKSPACE/app/build/generated/runtime-notice-assets" release
+          if [[ -d app/build/outputs/androidTest-results/connected ]]; then
+            tar --sort=name -czf "$dir/X86-ANDROID-TEST-RESULTS.tar.gz" -C app/build/outputs/androidTest-results/connected .
+          fi
+          if [[ -f "$RUNNER_TEMP/X86-APK-STATIC-REVIEW.json" ]]; then cp "$RUNNER_TEMP/X86-APK-STATIC-REVIEW.json" "$dir/"; fi
+          if [[ "$EMULATOR" == success ]]; then python3 scripts/print-android-results.py --require; fi
+          jq -n --arg build "$BUILD" --arg emulator "$EMULATOR" --arg license "$LICENSE" '{build:$build,emulator:$emulator,license:$license,actualARM64RuntimeVerified:false,publicReleaseAllowed:false}' > "$dir/RESULT-STATUS.json"
+          (cd "$dir"; sha256sum * > SHA256SUMS)
+          tag="selfbuilt-x86-test-reports-$GITHUB_SHA"
+          response="$RUNNER_TEMP/x86-test-draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Клипс x86_64 — закрытые Android и лицензионные отчёты' \
+            -f "body=Только отчёты синтетического Android 15 x86_64 4K. Build: $BUILD; emulator: $EMULATOR; license metadata: $LICENSE. Не APK, не ARM64 device runtime, не публичный релиз." > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$dir"/*; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/x86-test-asset.json"
+            curl --fail-with-body --silent --show-error --retry 1 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+            aid="$(jq -er '.id' "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+            echo "INTERNAL X86 TEST REPORT DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done

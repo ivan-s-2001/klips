@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Fail closed on actual Android emulator boot and instrumentation; no user device/media.
+set -euo pipefail
+export LC_ALL=C
+adb wait-for-device
+good=0
+for attempt in $(seq 1 36); do
+  if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] &&
+     adb shell service check activity | tr -d '\r' | grep -Fxq 'Service activity: found' &&
+     adb shell service check package | tr -d '\r' | grep -Fxq 'Service package: found' &&
+     adb shell cmd user is-user-unlocked 0 | tr -d '\r' | grep -Fxq true; then
+    good=1; break
+  fi
+  sleep 5
+done
+if [[ "$good" != 1 ]]; then
+  adb shell getprop sys.boot_completed
+  adb shell service check activity
+  adb shell service check package
+  adb shell cmd user is-user-unlocked 0 || true
+  echo 'Android system not ready; refusing false instrument success.' >&2
+  exit 1
+fi
+test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 4096
+test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+echo "ANDROID REAL x86_64 PAGE_SIZE=4096 system ready"
+adb shell input keyevent 82
+adb install -r -t receiver-test/build/outputs/apk/debug/receiver-test-debug.apk
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -W -n app.falseheat.clips.x86audit/app.falseheat.clips.MainActivity | tee "$RUNNER_TEMP/x86-launch.txt"
+grep -F 'Status: ok' "$RUNNER_TEMP/x86-launch.txt"
+adb shell pm path app.falseheat.clips.x86audit | grep -F 'base.apk'
+# UTP installs exact built APK and actual instrumentation result must include all expected cases.
+./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
+python3 scripts/print-android-results.py --require

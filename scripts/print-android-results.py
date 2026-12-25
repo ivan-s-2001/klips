@@ -24,11 +24,11 @@ for path in reports.rglob("TEST-*.xml"):
 if "--require" in sys.argv:
     prefix = "app.falseheat.clips."
     expected = {
-        prefix+"EngineRuntimeTest": {"pinnedRuntimeDownloadsSyntheticOwnVideoWithAudio","pinnedRuntimeMergesSeparateSyntheticVideoAndAudio"},
+        prefix+"EngineRuntimeTest": {"pinnedRuntimeDownloadsSyntheticOwnVideoWithAudio","pinnedRuntimeMergesSeparateSyntheticVideoAndAudio","sourceBuiltNativeDependenciesRunInsideAndroid","cancelsActiveSyntheticDownload"},
         prefix+"GalleryTest": {"uniqueNamesPendingCancelAndGalleryIndex","androidShareTargetLaunchesWithTextOnly","shareBackReturnsToIndependentSourceApp","independentReceiverReadsBothRealMediaTracksUsingGrantedUri","onlyExplicitSourceSilenceAllowsVideoWithoutAudio","queueStateAndLateCancelAreAtomic"},
-        prefix+"LibraryUiTest": {"galleryOpensAddSheetAndSettingsWithoutLeavingApp","galleryShowsActualFixtureWithSearchAndProtectedDelete","deniedNotificationShowsUnsentBackgroundClipUntilUserOpensChooser","galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios"},
+        prefix+"LibraryUiTest": {"galleryOpensAddSheetAndSettingsWithoutLeavingApp","galleryShowsActualFixtureWithSearchAndProtectedDelete","deniedNotificationShowsUnsentBackgroundClipUntilUserOpensChooser","galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios","settingsShowsOpenSourceLicenseText"},
     }
     missing = [(c,n) for c,ns in expected.items() for n in ns if cases.get((c,n)) != "PASS"]
     if missing or "FAIL" in cases.values():
         raise SystemExit(f"Android test gate failed: missing/nonpassing={missing}; results={len(cases)}")
-    print("Android test gate: 12/12 expected cases PASS")
+    print("Android test gate: 15/15 expected cases PASS")

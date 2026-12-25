@@ -9,24 +9,24 @@ plugins {
 val engineVersion = "2026.12.12"
 val engineSha256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 val engineDirectory = layout.buildDirectory.dir("generated/engine")
-// INTERNAL ARM64-only source-built candidate: old Maven binary runtime is absent.
+// INTERNAL x86_64-only source-built candidate: old Maven binary runtime is absent.
 val runtimeDirectory = file(System.getenv("KLIPS_SELFBUILT_RUNTIME_DIR")
     ?: layout.buildDirectory.dir("generated/selfbuilt-runtime").get().asFile)
 val nativeHashes = mapOf(
-    "libffmpeg.so" to "cbcc358ab11f6237bfaa44a39f70d0b0ad9e73c9cc6fc2227776cf692da55949",
-    "libffmpeg.zip.so" to "bb454f3a9b25e9c49003324d74002bb117703f0522495721b2e760fb7aec0582",
-    "libffprobe.so" to "42ebb3774441c725cbc517af9da079bad7a141fbc1cb2b8049bb3b88fdaa8a24",
-    "libpython.so" to "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",
-    "libpython.zip.so" to "17c099ea863d65039ac7046f8bd6aa0750beca3a7cfd3f15994a908eeed82175",
-    "libqjs.so" to "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc",
+    "libffmpeg.so" to "b916dd389d6e8a47153a4af98466c9e9ceabc02d363be737ee40c982634fae4c",
+    "libffmpeg.zip.so" to "b38b653b691546573a25f1b1621a4cc94d7cd8fbc4f157d4f151954f02780123",
+    "libffprobe.so" to "dba4379f8fdfbd72529148848f5922c68f67107cf12bb7562364704378dfb777",
+    "libpython.so" to "894dd7e4f8dcc47dd8e87b5d2696e0e6eb03d125683e8b81475682fb8f619e87",
+    "libpython.zip.so" to "7a3d4458fbb945a13fe20ee5beab57e896a201f0f31f5680fed502a25a30d4bb",
+    "libqjs.so" to "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487",
 )
 val verifyNativeRuntime = tasks.register("verifyNativeRuntime") {
-    val directory = runtimeDirectory.resolve("jni/arm64-v8a")
+    val directory = runtimeDirectory.resolve("jni/x86_64")
     inputs.dir(directory)
     inputs.property("expectedHashes", nativeHashes)
     doLast {
-        check(directory.isDirectory) { "Run the verified ARM64 source staging first." }
-        val files = directory.listFiles()?.filter { it.isFile } ?: error("Missing ARM64 staging")
+        check(directory.isDirectory) { "Run the verified x86_64 source staging first." }
+        val files = directory.listFiles()?.filter { it.isFile } ?: error("Missing x86_64 staging")
         check(files.map { it.name }.toSet() == nativeHashes.keys) { "Unexpected native runtime inventory" }
         files.forEach { artifact ->
             val md = MessageDigest.getInstance("SHA-256")
@@ -41,7 +41,7 @@ val verifyNativeRuntime = tasks.register("verifyNativeRuntime") {
             val actual = md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             check(actual == nativeHashes[artifact.name]) { "Source-built native runtime SHA-256 mismatch: ${artifact.name}" }
         }
-        check(runtimeDirectory.resolve("jni").listFiles()?.filter { it.isDirectory }?.map { it.name }?.toSet() == setOf("arm64-v8a"))
+        check(runtimeDirectory.resolve("jni").listFiles()?.filter { it.isDirectory }?.map { it.name }?.toSet() == setOf("x86_64"))
     }
 }
 val licenseDirectory = layout.buildDirectory.dir("generated/license-assets")
@@ -97,7 +97,7 @@ android {
         versionCode = System.getenv("KLIPS_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("KLIPS_VERSION_NAME") ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk { abiFilters += listOf("x86_64") }
         buildConfigField("String", "ENGINE_SHA256", "\"$engineSha256\"")
         buildConfigField("String", "ENGINE_VERSION", "\"$engineVersion\"")
     }
@@ -114,7 +114,7 @@ android {
     sourceSets.getByName("main").assets.directories.add(engineDirectory.get().asFile.absolutePath)
     sourceSets.getByName("main").assets.directories.add(licenseDirectory.get().asFile.absolutePath)
     buildTypes {
-        debug { applicationIdSuffix = ".arm64audit" }
+        debug { applicationIdSuffix = ".x86audit" }
         release { isMinifyEnabled = false }
     }
 }
@@ -137,3 +137,6 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Per-variant exact runtime dependency license and notice assets.
+apply(from = rootProject.file("gradle/runtime-notices.gradle"))
