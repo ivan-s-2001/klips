@@ -8,4 +8,14 @@
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:backgroundDimEnabled">false</item>
     </style>
+    <!-- User-triggered translucent Activity, not a floating system overlay.
+         No SYSTEM_ALERT_WINDOW, no tap-through, no persistent UI. -->
+    <style name="Theme.Klips.QuickTransfer" parent="Theme.Klips">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
 </resources>

@@ -328,63 +328,44 @@ private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: Strin
             }
         }
     }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(KlipsSpace.gutter), verticalArrangement = Arrangement.spacedBy(KlipsSpace.gap)) {
-            KlipsPushedHeader("Клипс") {
-                TextButton(onClick = close) { Text(if (waitingId != null && row?.state?.terminal != true) "В фон" else "Закрыть") }
+    androidx.activity.compose.BackHandler { close() }
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        if(waitingId==null) {
+            Surface(Modifier.align(Alignment.BottomCenter).widthIn(max=520.dp).fillMaxWidth().padding(12.dp),
+                color=Omb.colors.surface,shape=KlipsShapes.sheet,shadowElevation=8.dp) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(KlipsSpace.gutter),
+                    verticalArrangement=Arrangement.spacedBy(KlipsSpace.gap)) {
+                    KlipsSheetHeader("Клипс",close)
+                    DownloadForm(shared,true,notifications){waitingId=it}
+                }
             }
-            if (waitingId == null) DownloadForm(shared, true, notifications) { waitingId = it }
-            else if (row != null) {
-                val status = when (row.state) {
-                    ClipState.QUEUED -> "Подготовка"
-                    ClipState.ACTIVE -> if (row.progress >= 100) "Сохраняем видео" else if (row.progress >= 0) "Загрузка · ${row.progress}%" else "Загрузка"
-                    ClipState.PUBLISHING -> "Сохраняем видео"
-                    ClipState.DONE -> if (row.silent) "Источник только без звука" else "Готово"
-                    ClipState.FAILED -> row.error?.label ?: "Не удалось скачать видео"
-                    ClipState.CANCELED -> "Отменено"
-                }
-                Surface(shape = KlipsShapes.inner, color = Omb.colors.surfaceContainer) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text(row.link.platform.label + " · " + row.quality.label, style = Omb.text.cardTitle)
-                        Text(status, style = MaterialTheme.typography.bodyMedium, color = if (row.state == ClipState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!row.state.terminal) {
-                            if (row.progress !in 0..99 || row.state == ClipState.PUBLISHING) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            else LinearProgressIndicator(progress = { row.progress / 100f }, modifier = Modifier.fillMaxWidth())
-                        }
+        } else {
+            QuickSharePanel(
+                row=row,
+                modifier=Modifier.align(Alignment.BottomEnd).padding(14.dp),
+                onBackground=close,
+                onCancel={
+                    val id=row?.id
+                    if(id!=null)scope.launch {
+                        withContext(Dispatchers.IO){ClipQueue.cancel(context,id)}
+                        close()
+                    } else close()
+                },
+                onShare={
+                    if(row!=null)when(ClipQueue.openPendingShare(activity,row.id,allowSilent=true)){
+                        PendingShareOpen.OPENED->close()
+                        PendingShareOpen.ALREADY_CLAIMED->if(row.uri?.let{ClipGallery.share(context,Uri.parse(it))}==true)close() else Unit
+                        else->Toast.makeText(context,"Не удалось открыть меню отправки.",Toast.LENGTH_SHORT).show()
                     }
-                }
-                when (row.state) {
-                    ClipState.DONE -> KlipsPillButton(onClick = {
-                        when (ClipQueue.openPendingShare(activity, row.id, allowSilent = true)) {
-                            PendingShareOpen.OPENED -> close()
-                            PendingShareOpen.ALREADY_CLAIMED -> {
-                                // Explicit re-share is allowed, but automatic claim does not repeat.
-                                if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) close()
-                            }
-                            else -> Toast.makeText(context, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
-                        }
-                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                        Text(if (row.silent) "Поделиться без звука" else "Поделиться")
-                    }
-                    ClipState.FAILED, ClipState.CANCELED -> {
-                        KlipsPillButton(onClick = {
-                            flowState.autoOpen = true
-                            scope.launch(Dispatchers.IO) { ClipQueue.retry(context, row.id) }
-                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Повторить") }
-                        TextButton(onClick = { waitingId = null; flowState.autoOpen = true }) { Text("Другая ссылка") }
-                    }
-                    else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (downloadNotificationsAvailable(context)) "Можно закрыть: продолжим в фоне." else "Результат останется в галерее Клипса.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } },
-                            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("cancel-visible-download")
-                                .then(if(BuildConfig.DEBUG)Modifier.onGloballyPositioned{activity.cancelButtonBoundsForTest=it.boundsInWindow()}else Modifier)) { Text("Отменить загрузку") }
-                    }
-                }
-            } else LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
+                },
+                onRetry={
+                    row?.let { clip -> flowState.autoOpen=true;scope.launch(Dispatchers.IO){ClipQueue.retry(context,clip.id)} }
+                },
+                onCancelBounds=if(BuildConfig.DEBUG) ({ bounds: androidx.compose.ui.geometry.Rect -> activity.cancelButtonBoundsForTest=bounds }) else null
+            )
         }
     }
+
 }
 
 internal fun openGallery(context: Context, latest: String?) {
