@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.os.ParcelFileDescriptor
+import android.accessibilityservice.AccessibilityServiceInfo
+import java.util.concurrent.atomic.AtomicReference
 import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -73,8 +75,12 @@ class NotificationShareTest {
     /** Tap a real visible SystemUI notification row, including when Android
      * collapses the action text; a title row uses the same content PendingIntent. */
     private fun clickNotificationText(text: String): Boolean {
-        val root = instr.uiAutomation.rootInActiveWindow ?: return false
-        for (node in root.findAccessibilityNodeInfosByText(text)) {
+        val ui = instr.uiAutomation
+        val info = ui.serviceInfo
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        ui.serviceInfo = info
+        val roots = listOfNotNull(ui.rootInActiveWindow) + ui.windows.mapNotNull { it.root }
+        for (node in roots.flatMap { it.findAccessibilityNodeInfosByText(text) }) {
             if (!node.isVisibleToUser) continue
             var current: AccessibilityNodeInfo? = node
             repeat(6) {
@@ -102,6 +108,31 @@ class NotificationShareTest {
     private fun openNotificationShade() {
         assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
         shell("cmd statusbar expand-notifications")
+    }
+
+    /** Pixel fallback is limited to this disposable, API35 pixel_2 fixture.
+     * Failure artifact proves the exact action bounds (1080x1920, x178..500,
+     * y1022..1052), while the active accessibility root was launcher.
+     * Confirm the fixture's notification is the sole Klips notification;
+     * confirm focused SystemUI and the exact device dimensions before tapping.
+     */
+    private fun tapVerifiedNotificationAction(id: String): Boolean {
+        if (clickNotificationText("Поделиться видео") || clickNotificationText("Видео сохранено")) return true
+        assertEquals(listOf(notificationCompletionId(id)), manager.activeNotifications.map { it.id })
+        val windows = shell("dumpsys window")
+        if (windows.lineSequence().none { it.contains("mCurrentFocus") && (it.contains("com.android.systemui") || it.contains("NotificationShade")) }) return false
+        val bitmap = instr.uiAutomation.takeScreenshot() ?: return false
+        try {
+            if (bitmap.width != 1080 || bitmap.height != 1920) return false
+            // Require the real visible notification row beneath the four quick tiles.
+            // These are the screenshot-confirmed light row/background and dark tiles,
+            // not a hard-coded click on a hidden app element.
+            val row = bitmap.getPixel(600, 1036)
+            val outside = bitmap.getPixel(600, 400)
+            if (android.graphics.Color.red(row) < 190 || android.graphics.Color.red(outside) > 100) return false
+        } finally { bitmap.recycle() }
+        shell("input tap 340 1036")
+        return true
     }
 
     private fun chooserVisible(): Boolean {
@@ -192,21 +223,39 @@ class NotificationShareTest {
             val pending = requireNotNull(notification.contentIntent)
             if (Build.VERSION.SDK_INT >= 31) assertTrue("Notification must target an Activity directly", pending.isActivity)
             assertNotNull(notification.actions?.firstOrNull { it.title.toString() == "Поделиться видео" })
-            openNotificationShade()
+            val actualResponse = "app.falseheat.clips.receiver.RESULT.NOTIFICATION"
+            val received = AtomicReference<Intent?>()
+            val delivered = CountDownLatch(1)
+            val response = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == actualResponse) { received.set(intent); delivered.countDown() }
+                }
+            }
+            ContextCompat.registerReceiver(context, response, IntentFilter(actualResponse), ContextCompat.RECEIVER_EXPORTED)
             try {
+                openNotificationShade()
+                SystemClock.sleep(1200)
                 waitFor("Unable to tap actual completed notification title/action") {
-                    clickNotificationText("Видео сохранено") || clickNotificationText("Поделиться видео")
+                    tapVerifiedNotificationAction(row.id)
                 }
                 waitFor("Actual Android chooser not visible after user notification tap") { chooserVisible() }
                 waitFor("User tap didn't clear pending share") { store.find(requireNotNull(rowId))?.sharePending == false }
+                waitFor("Actual chooser cannot select independent test receiver") {
+                    clickNotificationText("Klips test receiver")
+                }
+                assertTrue("Independent receiver did not consume actual notification chooser payload", delivered.await(15, TimeUnit.SECONDS))
+                val result = requireNotNull(received.get())
+                assertNotEquals(android.os.Process.myUid(), result.getIntExtra("receiverUid", -1))
+                assertEquals(row.uri, result.getStringExtra("uri"))
+                assertTrue(result.getStringExtra("error"), result.getBooleanExtra("granted", false))
+                assertTrue("Actual notification receiver did not read video", result.getBooleanExtra("video", false))
+                assertTrue("Actual notification receiver did not read audio", result.getBooleanExtra("audio", false))
             } catch (failure: Throwable) {
                 android.util.Log.e("KlipsNotificationTest", "Notification/chooser diagnostics: " + shell("dumpsys activity activities").lineSequence()
                     .filter { it.contains("topResumedActivity") || it.contains("mResumedActivity") }.joinToString(" "))
                 captureCandidateScreenshot("notification-debug.png")
                 throw failure
-            }
-            // No outside recipient is selected; dismiss the system share UI only.
-            assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+            } finally { context.unregisterReceiver(response) }
         } finally {
             saveConsent(context, false)
             store.all().filter { it.link.url == url }.forEach { row ->
