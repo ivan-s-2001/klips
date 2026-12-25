@@ -1,0 +1,95 @@
+name: Подготовить подписанный выпуск
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Версия (например 0.1.0)
+        required: true
+      version_code:
+        description: Увеличенный versionCode
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: klips-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Проверить и собрать
+        env:
+          KLIPS_VERSION_NAME: ${{ inputs.version }}
+          KLIPS_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          [[ "$KLIPS_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$KLIPS_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
+          ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: build-tools;37.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: unsigned
+      - name: Подписать, проверить и создать черновик
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CODE: ${{ inputs.version_code }}
+          KEY_B64: ${{ secrets.KLIPS_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.KLIPS_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$CODE" =~ ^[1-9][0-9]{0,8}$ && -n "$KEY_B64" && -n "$KEY_PASS" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/klips-sign.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$work/key.p12"
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          "$bt/zipalign" -f -P 16 4 app-release-unsigned.apk "$work/aligned.apk"
+          mkdir "$work/result"
+          apk="$work/result/Klips-$VERSION.apk"
+          "$bt/apksigner" sign --ks "$work/key.p12" --ks-key-alias klips-release --ks-pass env:KEY_PASS --key-pass env:KEY_PASS --out "$apk" "$work/aligned.apk"
+          cert=$("$bt/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)
+          [[ "$cert" =~ ^[a-f0-9]{64}$ ]]
+          "$bt/aapt2" dump badging "$apk" | grep -F "package: name='app.falseheat.clips' versionCode='$CODE' versionName='$VERSION'"
+          if old=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null); then
+            gh release download "$old" --repo "$GITHUB_REPOSITORY" --pattern update.json --dir "$work"
+            [[ "$(jq -er .certificateSha256 "$work/update.json")" == "$cert" ]]
+            (( CODE > $(jq -er .versionCode "$work/update.json") ))
+          fi
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          size=$(stat -c%s "$apk")
+          url="https://github.com/ivan-s-2001/klips/releases/download/v$VERSION/Klips-$VERSION.apk"
+          jq -n --argjson versionCode "$CODE" --arg versionName "$VERSION" --arg url "$url" --arg sha256 "$sha" --argjson size "$size" --arg certificateSha256 "$cert" '{versionCode:$versionCode,versionName:$versionName,url:$url,sha256:$sha256,size:$size,certificateSha256:$certificateSha256,packageName:"app.falseheat.clips",channel:"stable"}' > "$work/result/update.json"
+          (cd "$work/result" && sha256sum ./*.apk update.json > SHA256SUMS)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Клипс $VERSION" --notes "Черновик. Перед публикацией проверьте соответствующие исходники и лицензии бинарных зависимостей." "$apk" "$work/result/update.json" "$work/result/SHA256SUMS"

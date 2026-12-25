@@ -1,0 +1,107 @@
+package app.falseheat.clips
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.provider.MediaStore
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class GalleryTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val resolver: ContentResolver = context.contentResolver
+
+    private fun fixture(): File =
+        File.createTempFile("klips-test-", ".mp4", context.cacheDir).also { file ->
+            InstrumentationRegistry.getInstrumentation().context.assets.open("test-tone.mp4").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+        }
+
+    @Test fun uniqueNamesPendingCancelAndGalleryIndex() = runBlocking {
+        val temp = fixture()
+        assertTrue(hasVideoAndAudio(temp))
+        val name = "Klips-instrumentation-${UUID.randomUUID()}.mp4"
+        val first = ClipGallery.reserve(resolver, name)
+        val second = ClipGallery.reserve(resolver, name)
+        try {
+            assertNotEquals(first, second)
+            assertEquals(true, ClipGallery.pending(resolver, first))
+            assertEquals(true, ClipGallery.pending(resolver, second))
+            ClipGallery.copy(resolver, first, temp)
+            ClipGallery.publish(resolver, first)
+            assertEquals(false, ClipGallery.pending(resolver, first))
+            val visibleName = resolver.query(first, arrayOf(MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.SIZE), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                assertEquals(temp.length(), it.getLong(1))
+                it.getString(0)
+            }
+            assertTrue(visibleName.endsWith(".mp4"))
+            // A cancellation after final publication must not erase the user's video.
+            ClipGallery.deletePending(resolver, first)
+            assertEquals(false, ClipGallery.pending(resolver, first))
+            // A duplicate reservation remains independently cancelable.
+            ClipGallery.copy(resolver, second, temp)
+            ClipGallery.deletePending(resolver, second)
+            assertNull(ClipGallery.pending(resolver, second))
+            assertEquals(Intent.ACTION_VIEW, ClipGallery.viewIntent(first).action)
+            assertEquals(first, ClipGallery.viewIntent(first).data)
+            assertTrue(ClipGallery.viewIntent(first).flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            val chooser = ClipGallery.shareIntent(resolver, first)
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            @Suppress("DEPRECATION")
+            val payload = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals(Intent.ACTION_SEND, payload.action)
+            assertEquals("video/mp4", payload.type)
+            assertEquals(first, payload.clipData!!.getItemAt(0).uri)
+            assertTrue(payload.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            assertEquals(first, chooser.clipData!!.getItemAt(0).uri)
+        } finally {
+            // Only the two fixtures created by this test are deleted.
+            resolver.delete(first, null, null); resolver.delete(second, null, null); temp.delete()
+        }
+    }
+
+    @Test fun androidShareTargetLaunchesWithTextOnly() {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").setClass(context, ShareActivity::class.java)
+            .putExtra(Intent.EXTRA_TEXT, "Смотри https://www.youtube.com/shorts/abcdefghijk?si=test")
+        ActivityScenario.launch<ShareActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                val result = parseSharedClip(activity.intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()) as LinkResult.Accepted
+                assertEquals("https://www.youtube.com/watch?v=abcdefghijk", result.link.url)
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test fun onlyExplicitSourceSilenceAllowsVideoWithoutAudio() {
+        assertTrue(sourceExplicitlySilent(org.json.JSONObject("""{"formats":[{"vcodec":"avc1","acodec":"none"}]}""")))
+        assertFalse(sourceExplicitlySilent(org.json.JSONObject("""{"formats":[{"vcodec":"avc1","acodec":"none"},{"vcodec":"none","acodec":"aac"}]}""")))
+        assertFalse(sourceExplicitlySilent(org.json.JSONObject("""{"formats":[{"vcodec":"avc1"}]}""")))
+    }
+
+    @Test fun queueStateAndLateCancelAreAtomic() {
+        val store = ClipStore.get(context)
+        val link = (parseSharedClip("https://youtu.be/abcdefghijk") as LinkResult.Accepted).link
+        val id = store.create(link, Quality.FHD)
+        val same = store.create(link, Quality.FHD)
+        assertEquals(id, same)
+        assertTrue(store.activate(id))
+        assertTrue(store.publishing(id, "content://test/fixture", "fixture.mp4"))
+        var published = false
+        assertTrue(store.cancel(id))
+        assertFalse(store.commit(id, "content://test/fixture") { published = true })
+        assertFalse(published)
+        assertEquals(ClipState.CANCELED, store.find(id)?.state)
+        assertTrue(store.forget(id))
+    }
+}

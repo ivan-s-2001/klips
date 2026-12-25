@@ -1,0 +1,211 @@
+package app.falseheat.clips
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.coroutines.coroutineContext
+
+private const val CHANNEL = "clips_downloads"
+private fun workName(id: String) = "clip:$id"
+internal fun hasConsent(context: Context): Boolean = context.getSharedPreferences("preferences", Context.MODE_PRIVATE).getBoolean("rights", false)
+internal fun saveConsent(context: Context, accepted: Boolean) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().putBoolean("rights", accepted).apply() }
+
+internal object ClipQueue {
+    fun enqueue(context: Context, id: String, replace: Boolean = false) {
+        val work = OneTimeWorkRequestBuilder<ClipWorker>()
+            .setInputData(workDataOf("id" to id))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(workName(id), if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, work)
+    }
+
+    suspend fun add(context: Context, link: ClipLink, quality: Quality): String = withContext(Dispatchers.IO) {
+        check(hasConsent(context))
+        val id = ClipStore.get(context).create(link, quality)
+        enqueue(context, id)
+        id
+    }
+
+    suspend fun recover(context: Context) = withContext(Dispatchers.IO) {
+        ClipStore.get(context).all().filter { !it.state.terminal }.forEach { enqueue(context, it.id) }
+    }
+
+    fun cancel(context: Context, id: String) {
+        val db = ClipStore.get(context)
+        val record = db.find(id) ?: return
+        if (!db.cancel(id)) return
+        ClipEngine.stop(id)
+        WorkManager.getInstance(context).cancelUniqueWork(workName(id))
+        record.uri?.let { ClipGallery.deletePending(context.contentResolver, Uri.parse(it)) }
+        context.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
+    }
+
+    fun retry(context: Context, id: String) {
+        if (!hasConsent(context)) return
+        val db = ClipStore.get(context)
+        val row = db.find(id) ?: return
+        row.uri?.let { ClipGallery.deletePending(context.contentResolver, Uri.parse(it)) }
+        if (db.retry(id)) enqueue(context, id, true)
+    }
+}
+
+class CancelDownloadReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra("id") ?: return
+        if (!runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false)) return
+        val result = goAsync()
+        Thread { try { ClipQueue.cancel(context.applicationContext, id) } finally { result.finish() } }.start()
+    }
+}
+
+private fun notificationId(id: String): Int = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+
+class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    private val ctx = applicationContext
+    private val db = ClipStore.get(ctx)
+    private val resolver = ctx.contentResolver
+    private val manager = ctx.getSystemService(NotificationManager::class.java)
+
+    override suspend fun doWork(): Result = oneDownload.withLock {
+        val id = inputData.getString("id") ?: return@withLock Result.failure()
+        val initial = withContext(Dispatchers.IO) { db.find(id) } ?: return@withLock Result.success()
+        if (initial.state.terminal) return@withLock Result.success()
+        if (!hasConsent(ctx)) {
+            withContext(Dispatchers.IO) { db.fail(id, ClipError.UNAVAILABLE) }
+            return@withLock Result.success()
+        }
+
+        // Recover partial/visible publication after process death. Never delete visible gallery media.
+        if (initial.state == ClipState.PUBLISHING && initial.uri != null) {
+            val uri = Uri.parse(initial.uri)
+            val visible = withContext(Dispatchers.IO) { ClipGallery.pending(resolver, uri) == false }
+            if (visible) {
+                val completed = withContext(Dispatchers.IO) { db.commit(id, uri.toString()) {} }
+                if (completed) finished(id, initial.silent)
+                return@withLock Result.success()
+            }
+            withContext(Dispatchers.IO) {
+                ClipGallery.deletePending(resolver, uri)
+                db.queuedAgain(id)
+            }
+        }
+
+        val active = withContext(Dispatchers.IO) { db.activate(id) }
+        if (!active) return@withLock Result.success()
+        val dir = File(ctx.cacheDir, "clips/$id")
+        var reserved: Uri? = null
+        var committed = false
+        try {
+            channel()
+            setForeground(ForegroundInfo(notificationId(id), progressNotification(id, -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))
+            withContext(Dispatchers.IO) {
+                dir.deleteRecursively()
+                check(dir.mkdirs())
+            }
+            var lastPercent = -1
+            val downloaded = ClipEngine.download(ctx, initial, dir) { percent ->
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    db.progress(id, percent)
+                    runCatching { manager.notify(notificationId(id), progressNotification(id, percent)) }
+                }
+            }
+            coroutineContext.ensureActive()
+            val name = galleryName(initial)
+            reserved = withContext(Dispatchers.IO) { ClipGallery.reserve(resolver, name) }
+            val destination = requireNotNull(reserved)
+            if (!withContext(Dispatchers.IO) { db.publishing(id, destination.toString(), name, downloaded.silent) }) return@withLock Result.success()
+            ClipGallery.copy(resolver, destination, downloaded.file)
+            coroutineContext.ensureActive()
+            committed = withContext(Dispatchers.IO) { db.commit(id, destination.toString()) { ClipGallery.publish(resolver, destination) } }
+            if (committed) finished(id, downloaded.silent)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            ClipEngine.stop(id)
+            withContext(NonCancellable + Dispatchers.IO) {
+                val uri = reserved
+                if (uri != null && ClipGallery.pending(resolver, uri) == false) {
+                    committed = db.commit(id, uri.toString()) {}
+                } else db.queuedAgain(id)
+            }
+            throw cancelled
+        } catch (failure: Exception) {
+            val uri = reserved
+            withContext(Dispatchers.IO) {
+                if (uri != null && ClipGallery.pending(resolver, uri) == false) {
+                    committed = db.commit(id, uri.toString()) {}
+                    if (committed) finished(id, db.find(id)?.silent == true)
+                } else if (db.fail(id, classifyError(failure))) failed(id, classifyError(failure))
+            }
+            Result.success()
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                if (!committed) reserved?.let { ClipGallery.deletePending(resolver, it) }
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    private fun channel() {
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки Клипс", NotificationManager.IMPORTANCE_LOW))
+    }
+
+    private fun progressNotification(id: String, percent: Int): Notification {
+        val intent = Intent(ctx, CancelDownloadReceiver::class.java).putExtra("id", id)
+        val cancel = PendingIntent.getBroadcast(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_download)
+            .setContentTitle("Сохраняем видео").setContentText(if (percent >= 0) "$percent%" else "Подготовка…")
+            .setOnlyAlertOnce(true).setOngoing(true).setProgress(100, percent.coerceAtLeast(0), percent < 0)
+            .addAction(0, "Отмена", cancel).build()
+    }
+
+    private fun finished(id: String, silent: Boolean) {
+        channel()
+        // The user taps the notification before a trusted, non-exported trampoline shares.
+        // WorkManager never starts an Activity from the background.
+        val intent = Intent(ctx, ShareResultActivity::class.java).putExtra("id", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val share = PendingIntent.getActivity(ctx, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val action = if (silent) "Поделиться без звука" else "Поделиться видео"
+        runCatching {
+            manager.notify(notificationId(id) xor 0x20000000, NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_download).setContentTitle(if (silent) "Источник только без звука" else "Видео сохранено")
+                .setContentText(action).setContentIntent(share).setAutoCancel(true).addAction(0, action, share).build())
+        }
+    }
+
+    private fun failed(id: String, error: ClipError) {
+        channel()
+        val open = PendingIntent.getActivity(ctx, notificationId(id), Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        runCatching {
+            manager.notify(notificationId(id) xor 0x20000000, NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_download).setContentTitle("Видео не сохранено").setContentText(error.label)
+                .setContentIntent(open).setAutoCancel(true).build())
+        }
+    }
+
+    companion object { private val oneDownload = Mutex() }
+}
