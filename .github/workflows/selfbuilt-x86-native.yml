@@ -94,13 +94,13 @@ jobs:
             git diff --binary > "$out/termux-recipe.patch"
             git rev-parse HEAD > "$out/termux-commit.txt"
             printf "%s\n" sha256:670ab362bcc1d35872370544e2df3d413fb227c9ac15bbb28caa88eb65938dd8 > "$out/builder-image-digest.txt"
-            cp "$NDK/source.properties" "$out/"
+            cp "$NDK/source.properties" "$out/ndk-source.properties"
             /usr/bin/python3.12 --version > "$out/host-python-version.txt"
             export TERMUX_OUTPUT_DIR="$out/debs"
             ./build-package.sh -a x86_64 -F -o "$out/debs" quickjs ffmpeg ca-certificates python python-pycryptodomex libandroid-glob 2>&1 | tee "$out/build.log"
             echo "X86 SOURCE TARGET BUILD COMMAND COMPLETED"
           '
-      - name: Verify every package, stage twice and audit recursive ELF closure
+      - name: Verify and preserve every completed source package before staging
         timeout-minutes: 8
         shell: bash
         run: |
@@ -114,24 +114,23 @@ jobs:
               if [[ -f "$dest" ]]; then cmp -s "$pkg" "$dest"; else cp "$pkg" "$dest"; fi
             done
           fi
-          (cd "$d"; sha256sum debs/*.deb > internal-debs-SHA256SUMS; for pkg in debs/*.deb; do dpkg-deb --contents "$pkg" >/dev/null; dpkg-deb -f "$pkg" Package Version Architecture Depends; done) > "$d/internal-package-inventory.txt"
+          (cd "$d"; sha256sum debs/*.deb > internal-debs-SHA256SUMS; for pkg in debs/*.deb; do dpkg-deb --contents "$pkg" >/dev/null; dpkg-deb -f "$pkg" Package Version Architecture Depends; done) > "$d/internal-package-inventory.txt" 2> "$d/internal-dpkg-warnings.txt"
           tar --sort=name -czf "$RUNNER_TEMP/x86-source-built-debs.tar.gz" -C "$d" .
           python3 scripts/make-x86-staging-input.py "$d" "$RUNNER_TEMP/x86-source-built-debs.tar.gz" licenses/x86-runtime-inputs.generated.json
-          git init "$RUNNER_TEMP/mutagen"
-          git -C "$RUNNER_TEMP/mutagen" fetch --depth=1 https://github.com/quodlibet/mutagen.git e38a475b4e00e248e04c50901d75b526464550d3
-          git -C "$RUNNER_TEMP/mutagen" checkout --detach FETCH_HEAD
-          for suffix in stage repeat; do
-            python3 scripts/stage-x86-runtime.py --manifest licenses/x86-runtime-inputs.generated.json --python-bundle "$RUNNER_TEMP/x86-source-built-debs.tar.gz" --mutagen "$RUNNER_TEMP/mutagen" --out "$RUNNER_TEMP/x86-$suffix"
-            python3 scripts/verify-staged-x86-runtime.py "$RUNNER_TEMP/x86-$suffix"
-          done
-          diff -r "$RUNNER_TEMP/x86-stage" "$RUNNER_TEMP/x86-repeat"
-          mkdir "$RUNNER_TEMP/x86-internal"
-          cp "$RUNNER_TEMP/x86-source-built-debs.tar.gz" "$RUNNER_TEMP/x86-internal/"
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/x86-stage" -cf - . | gzip -n > "$RUNNER_TEMP/x86-internal/x86-staged-runtime.tar.gz"
-          cp "$RUNNER_TEMP/x86-stage/RUNTIME-REVIEW.json" "$RUNNER_TEMP/x86-internal/"
-          cp licenses/x86-runtime-inputs.generated.json "$RUNNER_TEMP/x86-internal/"
-          (cd "$RUNNER_TEMP/x86-internal"; sha256sum * > SHA256SUMS)
-      - name: Preserve source-build and staging evidence in an INTERNAL draft only
+          # Check exact archived metadata path before the source package draft.
+          python3 - "$RUNNER_TEMP/x86-source-built-debs.tar.gz" <<'PY'
+          import sys,tarfile
+          with tarfile.open(sys.argv[1]) as t:
+              assert b"28.2.13676358" in t.extractfile("./ndk-source.properties").read()
+              assert t.extractfile("./termux-commit.txt").read().decode().strip()=="8ddd9a7fc8e06330545487d81bb7591cb40f1aa6"
+              assert t.extractfile("./builder-image-digest.txt").read().decode().strip()=="sha256:670ab362bcc1d35872370544e2df3d413fb227c9ac15bbb28caa88eb65938dd8"
+          print("Exact archive metadata preflight PASS")
+          PY
+          mkdir "$RUNNER_TEMP/x86-source-only"
+          cp "$RUNNER_TEMP/x86-source-built-debs.tar.gz" "$RUNNER_TEMP/x86-source-only/"
+          cp licenses/x86-runtime-inputs.generated.json "$RUNNER_TEMP/x86-source-only/"
+          (cd "$RUNNER_TEMP/x86-source-only"; sha256sum * > SOURCE-SHA256SUMS)
+      - name: Preserve completed DEBs in a new INTERNAL draft before staging
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,14 +139,15 @@ jobs:
           set -euo pipefail
           set +x
           test "$GITHUB_REF" = refs/heads/test/selfbuilt-x86
-          dir="$RUNNER_TEMP/x86-internal"
+          dir="$RUNNER_TEMP/x86-source-only"
           tag="selfbuilt-x86-source-review-$GITHUB_SHA"
           response="$RUNNER_TEMP/x86-draft.json"
           gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
             -f 'name=Клипс x86_64 — внутренняя сборка из исходников' \
-            -f 'body=Внутренние x86_64 исходно собранные пакеты и статически проверенный runtime. НЕ APK, НЕ РЕЛИЗ, Android runtime НЕ проверен. Не публиковать.' > "$response"
+            -f 'body=Внутренние x86_64 исходно собранные пакеты, точные версии/SHA/ABI. Staging ещё НЕ подтверждён; проверенный staged runtime добавится только после успеха. НЕ APK, НЕ РЕЛИЗ, Android runtime НЕ проверен. Не публиковать.' > "$response"
           id="$(jq -er '.id' "$response")"
+          echo "$id" > "$RUNNER_TEMP/x86-draft-id"
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
           jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
           upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
@@ -164,7 +164,56 @@ jobs:
             jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
             echo "INTERNAL X86 DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
           done
-          jq -e '.draft == true and (.assets | length)==5' "$response" >/dev/null
+          jq -e '.draft == true and (.assets | length)==3' "$response" >/dev/null
+      - name: Stage twice and audit recursive ELF closure from preserved packages
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/mutagen"
+          git -C "$RUNNER_TEMP/mutagen" fetch --depth=1 https://github.com/quodlibet/mutagen.git e38a475b4e00e248e04c50901d75b526464550d3
+          git -C "$RUNNER_TEMP/mutagen" checkout --detach FETCH_HEAD
+          for suffix in stage repeat; do
+            python3 scripts/stage-x86-runtime.py --manifest licenses/x86-runtime-inputs.generated.json --python-bundle "$RUNNER_TEMP/x86-source-built-debs.tar.gz" --mutagen "$RUNNER_TEMP/mutagen" --out "$RUNNER_TEMP/x86-$suffix"
+            python3 scripts/verify-staged-x86-runtime.py "$RUNNER_TEMP/x86-$suffix"
+          done
+          diff -r "$RUNNER_TEMP/x86-stage" "$RUNNER_TEMP/x86-repeat"
+          mkdir "$RUNNER_TEMP/x86-staging-only"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/x86-stage" -cf - . | gzip -n > "$RUNNER_TEMP/x86-staging-only/x86-staged-runtime.tar.gz"
+          cp "$RUNNER_TEMP/x86-stage/RUNTIME-REVIEW.json" "$RUNNER_TEMP/x86-staging-only/"
+          (cd "$RUNNER_TEMP/x86-staging-only"; sha256sum * > STAGE-SHA256SUMS)
+      - name: Attach verified staged runtime only after successful complete closure
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REF" = refs/heads/test/selfbuilt-x86
+          dir="$RUNNER_TEMP/x86-staging-only"
+          tag="selfbuilt-x86-source-review-$GITHUB_SHA"
+          response="$RUNNER_TEMP/x86-draft.json"
+          id="$(cat "$RUNNER_TEMP/x86-draft-id")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          original="$RUNNER_TEMP/x86-source-only/x86-source-built-debs.tar.gz"
+          sha="$(sha256sum "$original" | cut -d" " -f1)"
+          jq -e --arg tag "$tag" --arg digest "sha256:$sha" '.draft == true and .tag_name == $tag and (.assets | length)==3 and any(.assets[]; .name == "x86-source-built-debs.tar.gz" and .digest == $digest)' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$dir"/*; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/x86-asset.json"
+            curl --fail-with-body --silent --show-error --retry 2 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+            aid="$(jq -er '.id' "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+            echo "INTERNAL X86 DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done
+          jq -e '.draft == true and (.assets | length)==6' "$response" >/dev/null
       - name: Cleanup isolated builder
         if: always()
         run: docker rm --force klips-x86-source || true

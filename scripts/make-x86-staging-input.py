@@ -8,7 +8,7 @@ def sha(p):
     with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 expected=m['packages'];found={}
 for p in sorted((src/'debs').glob('*.deb')):
-    def field(name):return subprocess.check_output(['dpkg-deb','-f',str(p),name],text=True).strip()
+    def field(name):return subprocess.check_output(['dpkg-deb','-f',str(p),name],text=True,stderr=subprocess.PIPE).strip()
     name=field('Package');arch=field('Architecture');version=field('Version')
     assert arch in ('x86_64','all'),(name,arch)
     if name not in expected:continue
