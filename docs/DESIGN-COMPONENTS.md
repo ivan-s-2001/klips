@@ -28,3 +28,8 @@ MIT для производных UI-компонентов, SIL OFL 1.1 для 
 Проверки до релиза: default/large font, narrow 320dp, portrait/landscape,
 light/dark real screenshots with synthetic fixtures; search, sort, add,
 cancel, delete protection, player/share, settings/license, navigation.
+
+- Источник видео: маленький оригинальный логотип в левом верхнем углу
+  thumbnail, без текстового дублирования; длительность справа внизу.
+  Строгий локальный URI parser + matching stored platform, неизвестный
+  источник не маркируется. TalkBack читает «Источник: ...».

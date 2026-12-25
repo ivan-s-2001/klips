@@ -324,6 +324,7 @@ private fun VideoTile(record: ClipRecord) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
                 }
             }
+            SourceBadge(record.link, Modifier.align(Alignment.TopStart).padding(7.dp))
             Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("video-menu-${record.id}")) {
                     Surface(color = Color.Black.copy(alpha = .45f), shape = CircleShape, modifier = Modifier.size(28.dp)) {
@@ -349,8 +350,9 @@ private fun VideoTile(record: ClipRecord) {
             }
         }
         Text(record.displayTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(if (preview?.exists == false) "Файл недоступен" else record.link.platform.label + if (record.silent) " · Без звука" else "",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (preview?.exists == false || record.silent) Text(
+            if (preview?.exists == false) "Файл недоступен" else "Без звука",
+            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (confirm) AlertDialog(
         onDismissRequest = { if (!deleting) confirm = false },

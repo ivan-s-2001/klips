@@ -43,6 +43,8 @@ private fun licenseEntries(context: Context): List<LicenseEntry> {
     add("yt-dlp: уведомления", "licenses/yt-dlp-ejs-NOTICES.txt")
     add("OpenMemeBand — дизайн-компоненты", "licenses/OpenMemeBand-LICENSE.txt")
     add("Nunito и Bricolage Grotesque — шрифты", "licenses/Fonts-OFL-LICENSE.txt")
+    add("Simple Icons — CC0 1.0", "licenses/SimpleIcons-LICENSE.md")
+    add("Simple Icons — товарные знаки", "licenses/SimpleIcons-TRADEMARK-NOTICE.md")
     // Only readable notice files; never show archives or a large source-data file.
     fun walk(path: String, depth: Int) {
         if (depth > 10 || entries.size > 2000 || path == "licenses/runtime") return

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,7 +48,13 @@ class DesignUiTest {
                 try {
                     assets.open("gallery/$file.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
                     assertTrue(hasVideoAndAudio(source))
-                    val link = (parseSharedClip("https://youtu.be/designx" + index.toString().padStart(4,'0')) as LinkResult.Accepted).link
+                    val syntheticUrl = when (index % 4) {
+                        0 -> "https://youtu.be/designx" + index.toString().padStart(4,'0')
+                        1 -> "https://www.instagram.com/share/DesignFixture$index"
+                        2 -> "https://www.tiktok.com/@demo/video/123456789$index"
+                        else -> "https://www.facebook.com/reel/123456789$index"
+                    }
+                    val link = (parseSharedClip(syntheticUrl) as LinkResult.Accepted).link
                     val id = store.create(link, Quality.AUTO)
                     val reservation = ClipGallery.reserve(context.contentResolver, "Klips-design-$file.mp4")
                     rows += id to reservation.uri
@@ -69,6 +76,9 @@ class DesignUiTest {
                 val visible = rows.mapNotNull { (id,_) -> compose.onAllNodesWithTag("video-$id", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull() }
                 assertTrue(visible.isNotEmpty())
                 assertTrue("Primary action must not cover thumbnails", visible.all { it.boundsInRoot.top >= action.bottom })
+                assertTrue("At least one validated source icon is visible", ClipPlatform.entries.any { source ->
+                    compose.onAllNodesWithContentDescription("Источник: ${source.label}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                })
                 captureCandidateScreenshot("omb-gallery-$mode-$label.png")
             }
             compose.onNodeWithContentDescription("Поиск видео").performClick()

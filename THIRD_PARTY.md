@@ -20,3 +20,9 @@ Seal и YTDLnis оценивались как альтернативные GPLv3
   Неизменённые TTF из указанного OpenMemeBand commit; SIL OFL 1.1.
   `licenses/Fonts-OFL-LICENSE.txt`, https://github.com/googlefonts/nunito,
   https://github.com/ateliertriay/bricolage.
+
+- Simple Icons 16.41.0 (commit 985fc8957a7caa1924d98da6c68887b68f1afa85), YouTube,
+  Instagram, TikTok, Facebook exact paths. CC0 collection license,
+  distinct trademarks remain with their respective owners; logos are used
+  for source identification only. `licenses/SimpleIcons-LICENSE.md`,
+  `licenses/SimpleIcons-TRADEMARK-NOTICE.md`, `art/source-icons/README.md`.
