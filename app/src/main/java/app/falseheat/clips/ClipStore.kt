@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 /** Private durable queue. No source cookies, accounts, credentials or logs are stored. */
-internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 7) {
+internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 8) {
+    private val appContext = context.applicationContext
     private val resolver = context.contentResolver
     private val _changes = MutableStateFlow(0L)
     val changes = _changes.asStateFlow()
@@ -69,6 +70,12 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             keys.forEach { (id,key) -> db.update("clips", ContentValues().apply { put("media_key",key) }, "id=?", arrayOf(id)) }
             createAliasTable(db)
             db.execSQL("CREATE INDEX clips_identity ON clips(media_key,state,activity_at)")
+        }
+        if(oldVersion<8) {
+            // Old pending server requests are now local-only. Preserve saved rows,
+            // file URIs, memberships and private endpoint configuration/history.
+            db.execSQL("UPDATE clips SET cobalt_endpoint='' WHERE state IN ('QUEUED','ACTIVE','PUBLISHING')")
+            CobaltPrefs.disable(appContext)
         }
     }
     private fun changed() { _changes.value = _changes.value + 1 }

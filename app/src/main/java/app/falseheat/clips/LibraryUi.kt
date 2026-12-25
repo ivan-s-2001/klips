@@ -667,9 +667,9 @@ private fun SettingsPage(updater: UpdateController,onHelp:()->Unit) {
                 Text("Скачивание", style = Omb.text.cardTitle)
                 Text("Только свои ролики или с разрешением. Исходные отметки сохраняются.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (agreed) TextButton(onClick = { agreed = false; ClipQueue.revokeConsent(context) }) { Text("Отозвать согласие") }
+                Text("Локальный движок · сервер не требуется", style=Omb.text.rowSub, color=Omb.colors.textSecondary)
                 Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        CobaltSettingsGroup()
         KlipsGroup {
             Text("Поддерживаемые платформы",style=Omb.text.cardTitle)
             SupportedPlatformStrip()

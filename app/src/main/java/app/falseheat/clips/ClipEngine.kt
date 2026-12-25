@@ -45,12 +45,45 @@ internal object ClipEngine {
     }
 
     suspend fun download(context: Context, record: ClipRecord, dir: File, update: (Int) -> Unit): DownloadedClip {
-        if(record.cobaltEndpoint!=null)return CobaltEngine.download(context,record,dir,update)
+        // Legacy server addresses are historical only. All resumed/new work runs locally.
         return runInterruptible(Dispatchers.IO) {
             try { init(context) } catch (e: Exception) { throw EngineFailure(e) }
             val validated = (parseSharedClip(record.link.url) as? LinkResult.Accepted)?.link
             require(validated == record.link)
             val url = resolvePublicShare(record.link)
+            // Local recovery path inspired by Cobalt; only format/merge failures
+            // reach it. Normal local downloads remain unchanged. No access bypass.
+            fun tryLocalPlan():DownloadedClip? {
+            val metadata = try {
+                val request=YoutubeDLRequest(url)
+                request.addOption("--ignore-config")
+                request.addOption("--no-playlist")
+                request.addOption("--skip-download")
+                request.addOption("--dump-single-json")
+                request.addOption("--socket-timeout","20")
+                request.addOption("--retries","1")
+                val json=YoutubeDL.getInstance().execute(request,record.id,redirectErrorStream=false,callback=null).out
+                if(json.length>8*1024*1024)null else runCatching{org.json.JSONObject(json.trim())}.getOrNull()
+            } catch(error:Exception){
+                if(error is InterruptedException||error is YoutubeDL.CanceledException||!canRetryProgressive(error))throw error
+                null
+            }
+            if(metadata!=null){
+                val title=metadata.optString("title").filter{!it.isISOControl()}.take(160).trim().takeIf{it.isNotBlank()}
+                val plan=localMediaPlan(record.link.platform,record.quality,metadata)
+                val planned=try{LocalMediaExecutor().execute(plan,record.link.platform,record.id,dir,title,update)}
+                catch(error:Exception){
+                    if(error is InterruptedException||error is YoutubeDL.CanceledException||error is LocalFetchFailure)throw error
+                    if(error !is NoPlayableVideo&&!canRetryProgressive(error))throw error
+                    // Format incompatibility only; existing local extractor remains
+                    // the permitted fallback and never bypasses access failures.
+                    dir.listFiles()?.forEach{it.deleteRecursively()}
+                    null
+                }
+                if(planned!=null)return planned
+            }
+                return null
+            }
             fun runDownload(progressive: Boolean) {
                 val request = YoutubeDLRequest(url)
                 formatOptions(record.quality, progressive).forEach { (key, value) ->
@@ -68,6 +101,8 @@ internal object ClipEngine {
                 if (error is InterruptedException || error is YoutubeDL.CanceledException || !canRetryProgressive(error)) throw error
                 // Only format/mux failures may fall back. Authentication and access failures never do.
                 dir.listFiles()?.forEach { it.deleteRecursively() }
+                val planned=tryLocalPlan()
+                if(planned!=null)return@runInterruptible planned
                 runDownload(true)
             }
 
@@ -96,6 +131,7 @@ internal object ClipEngine {
     }
 
     fun stop(id: String) {
+        PlatformMediaBytes.stop(id)
         CobaltEngine.stop(id)
         if (runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false))
             runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
@@ -147,6 +183,7 @@ private fun canRetryProgressive(error: Throwable): Boolean {
 internal fun classifyError(error: Throwable): ClipError {
     if (android.os.Build.VERSION.SDK_INT >= 31 && error is android.app.ForegroundServiceStartNotAllowedException)
         return ClipError.BACKGROUND_START
+    if (error is LocalFetchFailure) return error.reason
     if (error is CobaltFailure) return error.reason
     if (error is EngineFailure) return ClipError.ENGINE
     if (error is NoPlayableVideo) return ClipError.UNSUPPORTED

@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 class CobaltStoreTest {
     @Test fun endpointSnapshotIsExplicitDurableAndDuplicateKeepsActiveRoute(){
         val ctx=ApplicationProvider.getApplicationContext<Context>();val store=ClipStore.get(ctx)
-        assertEquals(7,store.readableDatabase.version);CobaltPrefs.disable(ctx)
+        assertEquals(8,store.readableDatabase.version);CobaltPrefs.disable(ctx)
         val endpoint=requireNotNull(CobaltEndpoint.parse("https://owner.example.test/"))
         assertFalse(CobaltPrefs.save(ctx,endpoint,false));assertNull(CobaltPrefs.selected(ctx))
         val link=(parseSharedClip("https://youtu.be/cobalt00001") as LinkResult.Accepted).link

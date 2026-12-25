@@ -29,6 +29,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
   return self.send_bytes(200,'application/json',json.dumps(reply).encode())
  def do_GET(self):
   if self.path=='/health':return self.send_bytes(200,'text/plain',b'ok')
+  if self.path in {'/direct-redirect','/direct-cross'}:
+   self.send_response(302)
+   self.send_header('Location','/tunnel?fixture=normal' if self.path=='/direct-redirect' else 'https://unapproved.invalid/never-request')
+   self.send_header('Content-Length','0');self.end_headers();return
   if self.path=='/tunnel?fixture=normal':return self.send_bytes(200,'video/mp4',media)
   if self.path=='/tunnel?fixture=slow':
    total=8*1024*1024;block=(media*((65536//len(media))+1))[:65536]
