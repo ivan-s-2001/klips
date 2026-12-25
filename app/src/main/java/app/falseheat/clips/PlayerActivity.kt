@@ -539,8 +539,10 @@ class PlayerActivity : ComponentActivity() {
         startPlayback()
     }
     override fun onPause() {
-        endBoost()
+        // Clear the hold before the next resume without touching playbackParams
+        // on a potentially already paused MediaPlayer during lifecycle exit.
         resumed = false
+        endBoost()
         savedPosition = displayedPosition()
         videoView?.pause()
         super.onPause()
