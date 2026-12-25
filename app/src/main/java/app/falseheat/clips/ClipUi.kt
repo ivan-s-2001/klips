@@ -23,23 +23,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,7 +47,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -88,7 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KlipsTheme { MainScreen { notifications() } } }
+        setContent { KlipsTheme { LibraryHome { notifications() } } }
     }
     private fun notifications() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -144,8 +138,10 @@ class ShareResultActivity : ComponentActivity() {
 }
 
 @Composable
-private fun KlipsTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+internal fun KlipsTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val preferred by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
+    val dark = when (preferred) { ClipTheme.SYSTEM -> isSystemInDarkTheme(); ClipTheme.LIGHT -> false; ClipTheme.DARK -> true }
     val light = lightColorScheme(
         primary = Color(0xFF2447C5), onPrimary = Color.White,
         primaryContainer = Color(0xFFDCE4FF), onPrimaryContainer = Color(0xFF11275E),
@@ -164,7 +160,7 @@ private fun KlipsTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun clips(): List<ClipRecord> {
+internal fun clips(): List<ClipRecord> {
     val context = LocalContext.current
     val store = remember(context) { ClipStore.get(context) }
     val flow = remember(store) { store.changes.map { withContext(Dispatchers.IO) { store.all() } } }
@@ -174,7 +170,7 @@ private fun clips(): List<ClipRecord> {
 }
 
 @Composable
-private fun Header(subtitle: String) {
+internal fun Header(subtitle: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(52.dp))
         Column {
@@ -186,7 +182,7 @@ private fun Header(subtitle: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadForm(initial: String, share: Boolean, notifications: () -> Unit, onQueued: (String) -> Unit) {
+internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> Unit, onQueued: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -206,7 +202,7 @@ private fun DownloadForm(initial: String, share: Boolean, notifications: () -> U
             TextField(
                 value = text,
                 onValueChange = { text = it.take(12000); error = false },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("link-input"),
                 label = { Text("Ссылка на ролик") },
                 placeholder = { Text("YouTube, Reels, TikTok…") },
                 singleLine = true,
@@ -279,70 +275,6 @@ private fun DownloadForm(initial: String, share: Boolean, notifications: () -> U
 }
 
 @Composable
-private fun MainScreen(notifications: () -> Unit) {
-    val context = LocalContext.current
-    val records = clips()
-    val updater = rememberUpdates()
-    val active = records.filter { !it.state.terminal }
-    val history = records.filter { it.state.terminal }
-    var about by rememberSaveable { mutableStateOf(false) }
-    var consentRevision by rememberSaveable { mutableStateOf(0) }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Header("Поделиться роликом") }
-                    TextButton(onClick = { about = true }) { Text("О приложении") }
-                }
-            }
-            if (updater.candidate != null || updater.message != null) item { UpdateCard(updater) }
-            item {
-                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(18.dp)) { key(consentRevision) { DownloadForm("", false, notifications) {} } }
-                }
-            }
-            if (active.isNotEmpty()) item { Text("Загрузки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-            items(active, key = { it.id }) { row -> ClipItem(row) }
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("История", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = { openGallery(context, history.firstOrNull { it.state == ClipState.DONE }?.uri) }) { Text("Галерея") }
-                }
-            }
-            if (history.isEmpty()) item {
-                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Пока ничего не сохранено", style = MaterialTheme.typography.titleMedium)
-                        Text("В исходном приложении нажмите «Поделиться» и выберите Клипс.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            items(history, key = { it.id }) { row -> ClipItem(row) }
-        }
-    }
-    if (about) AlertDialog(
-        onDismissRequest = { about = false },
-        title = { Text("Клипс · ${BuildConfig.VERSION_NAME}") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Локальная загрузка разрешённых публичных роликов. До 10 минут, вместе со звуком.")
-            Text("Движок yt-dlp ${BuildConfig.ENGINE_VERSION}, youtubedl-android и FFmpeg. GPLv3; исходники и лицензии в репозитории.")
-            Text("Папка Movies/Клипс. Приложение не удаляет встроенные отметки и не использует аккаунты.")
-            if (updater.available) TextButton(onClick = { about = false; updater.check(true) }) { Text("Проверить обновления") }
-            TextButton(onClick = {
-                saveConsent(context, false)
-                consentRevision++
-                about = false
-            }) { Text("Сбросить согласие") }
-        } },
-        confirmButton = { TextButton(onClick = { about = false }) { Text("Готово") } }
-    )
-}
-
-@Composable
 private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> Unit) {
     val context = LocalContext.current
     val records = clips()
@@ -385,7 +317,7 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
     }
 }
 
-private fun openGallery(context: Context, latest: String?) {
+internal fun openGallery(context: Context, latest: String?) {
     val gallery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
     if (runCatching { context.startActivity(gallery) }.isSuccess) return
     if (latest != null && ClipGallery.open(context, Uri.parse(latest))) return
@@ -394,7 +326,7 @@ private fun openGallery(context: Context, latest: String?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> Unit = {}) {
+internal fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmForget by rememberSaveable(row.id) { mutableStateOf(false) }

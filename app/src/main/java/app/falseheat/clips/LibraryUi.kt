@@ -1,0 +1,369 @@
+package app.falseheat.clips
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.LruCache
+import android.util.Size
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class LibraryPage(val label: String, val icon: Int) {
+    VIDEOS("Видео", R.drawable.ic_library), QUEUE("Загрузки", R.drawable.ic_queue), SETTINGS("Настройки", R.drawable.ic_settings)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LibraryHome(notifications: () -> Unit) {
+    val context = LocalContext.current
+    val records = clips()
+    val updater = rememberUpdates()
+    var pageName by rememberSaveable { mutableStateOf(LibraryPage.VIDEOS.name) }
+    val page = LibraryPage.valueOf(pageName)
+    var adding by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = page != LibraryPage.VIDEOS && !adding) { pageName = LibraryPage.VIDEOS.name }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(42.dp))
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(page.label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
+                if (page == LibraryPage.VIDEOS) TextButton(onClick = { openGallery(context, records.firstOrNull { it.state == ClipState.DONE }?.uri) }) { Text("Галерея") }
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                LibraryPage.entries.forEach { target ->
+                    NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
+                        icon = { Icon(painterResource(target.icon), contentDescription = null) },
+                        label = { Text(target.label) })
+                }
+            }
+        },
+        floatingActionButton = {
+            if (page != LibraryPage.SETTINGS) FloatingActionButton(onClick = { adding = true }, containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(22.dp)) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = "Добавить ссылку")
+            }
+        }
+    ) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
+            when (page) {
+                LibraryPage.VIDEOS -> VideoLibrary(records, updater, onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
+                LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
+                LibraryPage.SETTINGS -> SettingsPage(updater)
+            }
+        }
+    }
+    if (adding) {
+        val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = state,
+            containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                DownloadForm("", false, notifications) {
+                    pageName = LibraryPage.QUEUE.name
+                    adding = false
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, onAdd: () -> Unit, showQueue: () -> Unit) {
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val pref = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
+    var sortName by rememberSaveable { mutableStateOf(pref.getString("video_sort", VideoSort.NEWEST.name) ?: VideoSort.NEWEST.name) }
+    val sort = runCatching { VideoSort.valueOf(sortName) }.getOrDefault(VideoSort.NEWEST)
+    var sorting by remember { mutableStateOf(false) }
+    val visible = remember(records, query, sort) { libraryVideos(records, query, sort) }
+    val savedCount = records.count { it.state == ClipState.DONE }
+    val active = records.count { !it.state.terminal }
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Adaptive(minSize = 152.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalItemSpacing = 16.dp
+    ) {
+        item(span = StaggeredGridItemSpan.FullLine) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (updater.candidate != null || updater.message != null) UpdateCard(updater)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Мои видео", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Сохранено: $savedCount", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box {
+                        TextButton(onClick = { sorting = true }) { Text(sort.label) }
+                        DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                            VideoSort.entries.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                    sortName = option.name; pref.edit().putString("video_sort", sortName).apply(); sorting = false
+                                })
+                            }
+                        }
+                    }
+                }
+                if (savedCount > 0) TextField(
+                    value = query, onValueChange = { query = it.take(100) },
+                    modifier = Modifier.fillMaxWidth().testTag("video-search"), label = { Text("Поиск видео") }, singleLine = true,
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                    trailingIcon = if (query.isNotBlank()) ({ TextButton(onClick = { query = "" }) { Text("Очистить") } }) else null,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent)
+                )
+                if (active > 0) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = showQueue)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_queue), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text("Загрузки: $active", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 5.dp))
+                        }
+                        TextButton(onClick = showQueue) { Text("Открыть") }
+                    }
+                }
+            }
+        }
+        if (visible.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
+            if (savedCount == 0) EmptyLibrary(onAdd) else Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+                Text("Ничего не найдено.", Modifier.padding(22.dp), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        items(visible, key = { it.id }) { row -> VideoTile(row) }
+    }
+}
+
+@Composable
+private fun EmptyLibrary(onAdd: () -> Unit) {
+    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp)) {
+                Icon(painterResource(R.drawable.ic_library), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(20.dp).size(34.dp))
+            }
+            Text("Ваши видео будут здесь", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Добавьте ссылку или отправьте ролик в Клипс из другого приложения.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Добавить ссылку") }
+        }
+    }
+}
+
+private data class Preview(val exists: Boolean, val bitmap: Bitmap?)
+private object GalleryPreviews {
+    private val cache = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    fun get(context: Context, address: String): Preview {
+        val uri = Uri.parse(address)
+        val resolver = context.contentResolver
+        val exists = runCatching { resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.moveToFirst() } == true }.getOrDefault(false)
+        if (!exists) { cache.remove(address); return Preview(false, null) }
+        val bitmap = cache.get(address) ?: runCatching { resolver.loadThumbnail(uri, Size(320, 420), null) }.getOrNull()?.also { cache.put(address, it) }
+        return Preview(true, bitmap)
+    }
+}
+
+@Composable
+private fun VideoTile(record: ClipRecord) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menu by rememberSaveable(record.id) { mutableStateOf(false) }
+    var confirm by rememberSaveable(record.id) { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val preview by produceState<Preview?>(null, record.uri, record.updated) {
+        value = record.uri?.let { withContext(Dispatchers.IO) { GalleryPreviews.get(context, it) } }
+    }
+    val exists = preview?.exists == true
+    val open: () -> Unit = { if (exists) PlayerActivity.open(context, record.id) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(record.aspectRatio).clip(RoundedCornerShape(20.dp)).clickable(enabled = exists, onClick = open)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+                if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = record.displayTitle,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
+                }
+            }
+            Surface(color = Color.Black.copy(alpha = .58f), shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)) {
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.testTag("video-menu-${record.id}")) {
+                        Icon(painterResource(R.drawable.ic_more), contentDescription = "Действия с видео", tint = Color.White)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
+                        DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
+                            onClick = { menu = false; record.uri?.let { ClipGallery.share(context, Uri.parse(it)) } })
+                        DropdownMenuItem(text = { Text("Удалить", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
+                    }
+                }
+            }
+            record.durationLabel?.let { duration ->
+                Surface(color = Color.Black.copy(alpha = .72f), shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+                    Text(duration, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White,
+                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Text(record.displayTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(if (preview?.exists == false) "Файл недоступен" else record.link.platform.label + if (record.silent) " · Без звука" else "",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { if (!deleting) confirm = false },
+        title = { Text("Удалить видео?") },
+        text = { Text("Ролик будет удалён из Клипса и галереи.") },
+        confirmButton = { TextButton(enabled = !deleting, onClick = {
+            deleting = true
+            scope.launch {
+                val result = ClipGallery.deleteSaved(context, record.id)
+                deleting = false; confirm = false
+                if (!result) Toast.makeText(context, "Не удалось удалить видео.", Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("Удалить", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(enabled = !deleting, onClick = { confirm = false }) { Text("Отмена") } }
+    )
+}
+
+@Composable
+private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
+    val active = records.filter { !it.state.terminal }
+    val failed = records.filter { it.state in setOf(ClipState.FAILED, ClipState.CANCELED) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Загрузки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        if (active.isEmpty()) item {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Очередь пуста", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = onAdd) { Text("Добавить ссылку") }
+                }
+            }
+        }
+        items(active, key = { it.id }) { ClipItem(it) }
+        if (failed.isNotEmpty()) item { Text("Не завершились", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        items(failed, key = { it.id }) { ClipItem(it) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsPage(updater: UpdateController) {
+    val context = LocalContext.current
+    val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
+    var agreed by remember { mutableStateOf(hasConsent(context)) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Оформление", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ClipTheme.entries.forEach { mode -> FilterChip(selected = theme == mode, onClick = { ThemePrefs.set(context, mode) }, label = { Text(mode.label) }) }
+                }
+            }
+        }
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (updater.available) Button(onClick = { updater.check(true) }, enabled = !updater.busy, modifier = Modifier.fillMaxWidth()) { Text("Проверить обновления") }
+                else Text("Тестовая сборка. Обновления из Releases доступны в релизной версии.", style = MaterialTheme.typography.bodySmall)
+                UpdateCard(updater)
+            }
+        }
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Скачивание", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Только свои ролики или с разрешением. Исходные отметки сохраняются.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (agreed) TextButton(onClick = { saveConsent(context, false); agreed = false }) { Text("Сбросить согласие") }
+                Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("yt-dlp ${BuildConfig.ENGINE_VERSION} · GPLv3", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}

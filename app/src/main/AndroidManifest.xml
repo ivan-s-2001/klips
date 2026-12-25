@@ -13,6 +13,7 @@
         android:icon="@drawable/ic_klips"
         android:theme="@style/Theme.Klips"
         android:usesCleartextTraffic="false">
+        <activity android:name=".PlayerActivity" android:exported="false"/>
         <activity android:name=".ShareResultActivity" android:exported="false" android:theme="@style/Theme.Klips.Share"/>
         <activity android:name=".ShareActivity" android:label="@string/share_name" android:exported="true" android:theme="@style/Theme.Klips.Share">
             <intent-filter>

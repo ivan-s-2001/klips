@@ -39,6 +39,13 @@ internal object ClipEngine {
         ready = true
     }
 
+    suspend fun runtimeVersion(context: Context): String = runInterruptible(Dispatchers.IO) {
+        init(context)
+        val request = YoutubeDLRequest(emptyList<String>())
+        request.addOption("--version")
+        YoutubeDL.getInstance().execute(request, processId = "00000000-0000-0000-0000-000000000001", redirectErrorStream = false, callback = null).out.trim()
+    }
+
     suspend fun download(context: Context, record: ClipRecord, dir: File, update: (Int) -> Unit): DownloadedClip =
         runInterruptible(Dispatchers.IO) {
             try { init(context) } catch (e: Exception) { throw EngineFailure(e) }
@@ -51,6 +58,9 @@ internal object ClipEngine {
                     if (value == null) request.addOption(key) else request.addOption(key, value)
                 }
                 request.addOption("-o", File(dir, "video.%(ext)s").absolutePath)
+                request.addOption("--no-simulate")
+                request.addOption("--progress")
+                request.addCommands(listOf("--print-to-file", "after_move:%(title)j", File(dir, "title.json").absolutePath))
                 YoutubeDL.getInstance().execute(request, record.id, redirectErrorStream = false, callback = { progress, _, _ ->
                     if (progress.isFinite() && progress >= 0f) update(progress.toInt().coerceIn(0, 100))
                 })
@@ -65,7 +75,11 @@ internal object ClipEngine {
             val file = File(dir, "video.mp4")
             if (!file.isFile || file.length() <= 0 || file.length() > 500L * 1024 * 1024) throw NoPlayableVideo()
             val tracks = videoTracks(file) ?: throw NoPlayableVideo()
-            if (tracks.audio) DownloadedClip(file, silent = false)
+            val title = runCatching {
+                val line = File(dir, "title.json").bufferedReader().use { it.readLine() }.orEmpty()
+                (org.json.JSONTokener(line).nextValue() as? String)?.filter { !it.isISOControl() }?.take(160)?.trim()?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (tracks.audio) DownloadedClip(file, silent = false, title = title, tracks = tracks)
             else {
                 // A video-only fallback is not silently treated as success. Confirm the extractor
                 // explicitly exposes no audio-bearing rendition before offering a silent share.
@@ -77,7 +91,7 @@ internal object ClipEngine {
                 request.addOption("--socket-timeout", "20")
                 val info = YoutubeDL.getInstance().execute(request, record.id, redirectErrorStream = false, callback = null).out
                 if (!sourceExplicitlySilent(org.json.JSONObject(info.trim()))) throw NoPlayableVideo()
-                DownloadedClip(file, silent = true)
+                DownloadedClip(file, silent = true, title = title, tracks = tracks)
             }
         }
 
@@ -90,8 +104,8 @@ internal object ClipEngine {
 internal class EngineFailure(cause: Throwable) : Exception(cause)
 internal class NoPlayableVideo : Exception()
 
-internal data class DownloadedClip(val file: File, val silent: Boolean)
-internal data class VideoTracks(val audio: Boolean)
+internal data class DownloadedClip(val file: File, val silent: Boolean, val title: String?, val tracks: VideoTracks)
+internal data class VideoTracks(val audio: Boolean, val durationSeconds: Int, val width: Int, val height: Int)
 
 internal fun videoTracks(file: File): VideoTracks? = runCatching {
     val extractor = MediaExtractor()
@@ -101,8 +115,16 @@ internal fun videoTracks(file: File): VideoTracks? = runCatching {
         val mime = formats.mapNotNull { it.getString(MediaFormat.KEY_MIME) }
         val videoDuration = formats.filter { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
             .mapNotNull { format -> if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else null }.maxOrNull()
-        if (mime.none { it.startsWith("video/") } || videoDuration == null || videoDuration !in 1..600_000_000L) null
-        else VideoTracks(mime.any { it.startsWith("audio/") })
+        val videoFormat = formats.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+        if (videoFormat == null || videoDuration == null || videoDuration !in 1..600_000_000L) null
+        else {
+            val width = if (videoFormat.containsKey(MediaFormat.KEY_WIDTH)) videoFormat.getInteger(MediaFormat.KEY_WIDTH) else 0
+            val height = if (videoFormat.containsKey(MediaFormat.KEY_HEIGHT)) videoFormat.getInteger(MediaFormat.KEY_HEIGHT) else 0
+            val rotation = if (videoFormat.containsKey(MediaFormat.KEY_ROTATION)) videoFormat.getInteger(MediaFormat.KEY_ROTATION) else 0
+            val swap = rotation % 180 != 0
+            VideoTracks(mime.any { it.startsWith("audio/") }, ((videoDuration + 999_999) / 1_000_000).toInt(),
+                if (swap) height else width, if (swap) width else height)
+        }
     } finally { extractor.release() }
 }.getOrNull()
 

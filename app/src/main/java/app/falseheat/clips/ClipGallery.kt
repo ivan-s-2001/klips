@@ -74,6 +74,20 @@ internal object ClipGallery {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = payload.clipData }
     }
 
+    /** Only records saved by Klips may be deleted. No broad gallery permission. */
+    suspend fun deleteSaved(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
+        val store = ClipStore.get(context)
+        val row = store.find(id) ?: return@withContext false
+        if (row.state != ClipState.DONE || row.uri == null) return@withContext false
+        val uri = Uri.parse(row.uri)
+        if (uri.scheme != "content" || uri.authority != "media") return@withContext false
+        val resolver = context.contentResolver
+        val removed = runCatching {
+            resolver.delete(uri, null, null) == 1 || resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { !it.moveToFirst() } == true
+        }.getOrDefault(false)
+        removed && store.forget(id)
+    }
+
     fun share(context: Context, uri: Uri): Boolean = runCatching {
         context.startActivity(shareIntent(context.contentResolver, uri)); true
     }.getOrDefault(false)

@@ -31,8 +31,18 @@ data class ClipRecord(
     val uri: String?,
     val error: ClipError?,
     val fileName: String?,
-    val silent: Boolean = false
-)
+    val silent: Boolean = false,
+    val title: String? = null,
+    val durationSeconds: Int = 0,
+    val width: Int = 0,
+    val height: Int = 0
+) {
+    val displayTitle: String get() = title?.takeIf { it.isNotBlank() } ?: link.platform.label
+    val aspectRatio: Float get() = if (width > 0 && height > 0) (width.toFloat() / height).coerceIn(0.55f, 1.9f) else 9f / 16f
+    val durationLabel: String? get() = durationSeconds.takeIf { it > 0 }?.let {
+        "%d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60)
+    }
+}
 
 /** No shell is built; only fixed options and a single canonical video URL are passed to yt-dlp.
  * Audio-only, playlists, subtitle files, cookies, credentials and download-protection overrides
@@ -57,4 +67,17 @@ fun formatOptions(quality: Quality, progressive: Boolean = false): List<Pair<Str
     add("--merge-output-format" to "mp4")
     add("--remux-video" to "mp4")
     quality.resolution?.let { add("--format-sort" to "res:$it,vcodec:h264,acodec:aac") }
+}
+
+enum class VideoSort(val label: String) { NEWEST("Сначала новые"), OLDEST("Сначала старые"), TITLE("По названию") }
+
+fun libraryVideos(records: List<ClipRecord>, query: String, sort: VideoSort): List<ClipRecord> {
+    val q = query.trim().lowercase(java.util.Locale.ROOT)
+    val visible = records.filter { it.state == ClipState.DONE && it.uri != null &&
+        (q.isEmpty() || listOf(it.displayTitle, it.link.platform.label, it.link.url).any { value -> value.lowercase(java.util.Locale.ROOT).contains(q) }) }
+    return when (sort) {
+        VideoSort.NEWEST -> visible.sortedWith(compareByDescending<ClipRecord> { it.created }.thenByDescending { it.id })
+        VideoSort.OLDEST -> visible.sortedWith(compareBy<ClipRecord> { it.created }.thenBy { it.id })
+        VideoSort.TITLE -> visible.sortedWith(compareBy<ClipRecord> { it.displayTitle.lowercase(java.util.Locale.ROOT) }.thenByDescending { it.created })
+    }
 }
