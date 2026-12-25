@@ -32,7 +32,7 @@ jobs:
           git -C "$tx" checkout --detach FETCH_HEAD
           test "$(git -C "$tx" rev-parse HEAD)" = 8ddd9a7fc8e06330545487d81bb7591cb40f1aa6
           image=ghcr.io/termux/package-builder
-          digest="$(docker buildx imagetools inspect "$image:latest" | awk '/^Digest:/ {print $2; exit}')"
+          digest=sha256:670ab362bcc1d35872370544e2df3d413fb227c9ac15bbb28caa88eb65938dd8
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           echo "Official builder immutable reference: $image@$digest"
           docker pull --platform linux/amd64 "$image@$digest"
@@ -58,7 +58,16 @@ jobs:
             grep -Fx "Pkg.Revision = 28.2.13676358" "$NDK/source.properties"
             command -v python3 git clang java dpkg-deb
             test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
-            git status --porcelain
+            test -z "$(git status --porcelain)"
+            bash -n /src/klips/scripts/rebuild-native-runtime-from-source.sh
+            python3 /src/klips/scripts/prepare-narrow-ffmpeg.py "$PWD"
+            bash -n packages/ffmpeg/build.sh
+            ! grep -q "^TERMUX_PKG_BUILD_DEPENDS=" packages/ffmpeg/build.sh
+            for package in ffmpeg python quickjs python-pycryptodomex ca-certificates; do
+              python3 scripts/buildorder.py "packages/$package" packages
+            done
+            git restore -- packages/ffmpeg/build.sh
+            test -z "$(git status --porcelain)"
           '
           printf 'KLIPS_BUILDER_ENVIRONMENT_ID=%s\n' "$digest" >> "$GITHUB_ENV"
       - name: Source build (single ABI, bounded 55 min)
