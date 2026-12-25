@@ -30,28 +30,8 @@ jobs:
       - run: python3 scripts/check_manifest.py
       - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - run: python3 scripts/test_local_engine.py app/build/generated/engine/yt-dlp
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
-            mkdir -p "$RUNNER_TEMP/klips-screenshots"
-            for name in gallery.png add-link.png share-target.png; do adb exec-out run-as app.falseheat.clips.debug cat "files/$name" > "$RUNNER_TEMP/klips-screenshots/$name" || rm -f "$RUNNER_TEMP/klips-screenshots/$name"; done
-      - name: Отчёт тестирования
-        if: always()
-        run: |
-          find app/build/outputs/androidTest-results/connected -name 'TEST-*.xml' -exec grep -oE '<testsuite[^>]+>' {} \; || true
       - name: Закрытый черновик для проверки владельцем
+        id: candidate
         if: success() && github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,12 +44,58 @@ jobs:
           bt="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$bt" verify --print-certs "$apk"
           (cd "$RUNNER_TEMP/klips-candidate"; sha256sum Klips-debug.apk > SHA256SUMS)
+          "$bt" verify --print-certs "$apk"
+          cat "$RUNNER_TEMP/klips-candidate/SHA256SUMS"
+          "${bt%/*}/aapt2" dump badging "$apk" | sed -n '1p'
           tag="candidate-$GITHUB_SHA"
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "Клипс — закрытая тестовая сборка" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "Клипс — закрытая тестовая сборка" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Сборка и unit/lint/синтетический MP4 пройдены; проверка Android на эмуляторе ожидается. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
           fi
           [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$apk" "$RUNNER_TEMP/klips-candidate/SHA256SUMS" licenses/native-sources.json THIRD_PARTY.md
-          for image in "$RUNNER_TEMP"/klips-screenshots/*.png; do
-            if [[ -s "$image" ]]; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
-          done
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$apk" "$RUNNER_TEMP/klips-candidate/SHA256SUMS" licenses/native-sources.json licenses/yt-dlp-ejs-NOTICES.txt THIRD_PARTY.md
+      - name: Освободить место для тестового Android на одноразовом runner
+        run: |
+          df -h "$HOME"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h "$HOME"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - id: emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4G
+          ram-size: 2048M
+          emulator-boot-timeout: 180
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
+            mkdir -p "$RUNNER_TEMP/klips-screenshots"
+            for name in gallery.png add-link.png share-target.png; do adb exec-out run-as app.falseheat.clips.debug cat "files/$name" > "$RUNNER_TEMP/klips-screenshots/$name" || rm -f "$RUNNER_TEMP/klips-screenshots/$name"; done
+      - name: Отчёт тестирования
+        if: always()
+        run: |
+          find app/build/outputs/androidTest-results/connected -name 'TEST-*.xml' -exec grep -oE '<testsuite[^>]+>' {} \; || true
+      - name: Обновить отчёт закрытого черновика
+        if: always() && steps.candidate.conclusion == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EMULATOR: ${{ steps.emulator.conclusion }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          tag="candidate-$GITHUB_SHA"
+          [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Gradle/unit/lint/host MP4 успешно. Android emulator: $EMULATOR. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
+          if [[ "$EMULATOR" == "success" ]]; then
+            for image in "$RUNNER_TEMP"/klips-screenshots/*.png; do
+              if [[ -s "$image" ]]; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
+            done
+          fi

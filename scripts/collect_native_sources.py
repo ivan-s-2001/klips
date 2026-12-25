@@ -83,6 +83,10 @@ def checkout(repo, commit, dest):
 # Exact proposed recipe and wrapper revisions, including build scripts and patches.
 checkout(M["termux"]["repository"], M["termux"]["commit"], out / "termux-packages")
 checkout(M["upstream"]["repository"], M["upstream"]["commit"], out / "youtubedl-android")
+for row in M["extraSourceTags"]:
+    destination = out / (row["repository"].rsplit("/", 1)[-1] + "-" + row["tag"])
+    checkout(row["repository"], row["commit"], destination)
 shutil.copyfile(ROOT / "licenses/native-sources.json", out / "native-sources.json")
 shutil.copyfile(ROOT / "licenses/README.md", out / "AUDIT.md")
+shutil.copyfile(ROOT / "licenses/yt-dlp-ejs-NOTICES.txt", out / "yt-dlp-ejs-NOTICES.txt")
 print("Candidate archive collection complete; unresolved correspondence remains. Do not mark as a public-source certification.")

@@ -665,25 +665,74 @@
   "extraSourceTags": [
     {
       "repository": "https://github.com/quodlibet/mutagen",
-      "tag": "release-1.47.0"
+      "tag": "release-1.47.0",
+      "commit": "e38a475b4e00e248e04c50901d75b526464550d3"
     },
     {
       "repository": "https://github.com/Legrandin/pycryptodome",
-      "tag": "v3.23.0x"
+      "tag": "v3.23.0x",
+      "commit": "38ce5293685dea957f4e7a77451351299a6ac0c2"
     },
     {
       "repository": "https://github.com/yt-dlp/yt-dlp",
-      "tag": "2025.11.12"
+      "tag": "2025.11.12",
+      "commit": "5977782142ca7e41240f07202cc9b8dcc087b401"
     },
     {
       "repository": "https://github.com/yt-dlp/yt-dlp",
-      "tag": "2026.12.12"
+      "tag": "2026.12.12",
+      "commit": "86991dfea6bcfd83eb25c29579026f60460aed13"
+    },
+    {
+      "repository": "https://github.com/davidbonnet/astring",
+      "tag": "v1.9.0",
+      "commit": "96dfb2b347fc7e4f359b26579198097b9f0b1256"
+    },
+    {
+      "repository": "https://github.com/meriyah/meriyah",
+      "tag": "v7.4.2",
+      "commit": "1029b9b038b6459e217ec5d25e62b07296230cee"
+    },
+    {
+      "repository": "https://github.com/yt-dlp/ejs",
+      "tag": "0.9.0",
+      "commit": "5af8de3bb853104ef77f0718d3f08cd75e7735f6"
     }
   ],
   "unresolved": [
     "Exact original native build provenance not attested by upstream",
     "NDK libc++ corresponding sources and build scripts must be mapped",
-    "Python wheel source correspondence and yt-dlp zipapp bundled dependency inventory must be independently completed",
+    "Python wheel source correspondence and native package inventory remain to be verified; bundled zipapp JavaScript inventory is now established.",
     "All third-party notice files must be included with distributed binary"
-  ]
+  ],
+  "zipapp": {
+    "version": "2026.12.12",
+    "sha256": "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf",
+    "releaseGitHeadReported": "0a046790f7f0bbf3b8e8e5d518ed3e1d4f7beb2e",
+    "topLevel": [
+      "__main__.py",
+      "yt_dlp",
+      "yt_dlp_ejs"
+    ],
+    "bundled": [
+      {
+        "name": "yt-dlp-ejs",
+        "version": "0.9.0",
+        "license": "Unlicense AND MIT AND ISC",
+        "source": "https://github.com/yt-dlp/ejs/tree/5af8de3bb853104ef77f0718d3f08cd75e7735f6"
+      },
+      {
+        "name": "astring",
+        "version": "1.9.0",
+        "license": "MIT",
+        "source": "https://github.com/davidbonnet/astring/tree/96dfb2b347fc7e4f359b26579198097b9f0b1256"
+      },
+      {
+        "name": "meriyah",
+        "version": "7.4.2",
+        "license": "ISC",
+        "source": "https://github.com/meriyah/meriyah/tree/1029b9b038b6459e217ec5d25e62b07296230cee"
+      }
+    ]
+  }
 }
