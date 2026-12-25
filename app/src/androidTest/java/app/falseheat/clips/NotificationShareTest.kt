@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.accessibilityservice.AccessibilityService
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -46,7 +47,38 @@ class NotificationShareTest {
             if (predicate()) return
             SystemClock.sleep(100)
         }
-        assertTrue(message, predicate())
+        if (!predicate()) {
+            diagnostics(message)
+            fail(message)
+        }
+    }
+
+    private fun workStates(id: String) = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWork("clip:$id").get(3, TimeUnit.SECONDS)
+
+    private fun diagnostics(stage: String) {
+        val rows = store.all().filter { it.link.url == url }
+        val state = rows.joinToString(";") { row ->
+            val work = runCatching { workStates(row.id).joinToString(",") { "${it.id}:${it.state}:attempts=${it.runAttemptCount}" } }.getOrElse { it.javaClass.simpleName }
+            "${row.id}:${row.state}:${row.progress}:${row.error}:sharePending=${row.sharePending}:WorkInfo=$work"
+        }
+        val notices = manager.activeNotifications.joinToString(";") {
+            "${it.id}:${it.notification.extras.getCharSequence("android.title")}:${it.notification.extras.getInt("android.progress", -1)}"
+        }
+        val jobs = shell("dumpsys jobscheduler").lineSequence().filter {
+            it.contains(context.packageName) || rows.any { row -> it.contains(row.id) }
+        }.take(30).joinToString(" | ")
+        val top = shell("dumpsys activity activities").lineSequence().filter { it.contains("topResumedActivity") }.joinToString(" ")
+        android.util.Log.e("KlipsNotificationTest", "$stage rows=[$state] notices=[$notices] top=[$top] jobs=[$jobs]")
+    }
+
+    private fun awaitTerminalWork(id: String) {
+        waitFor("WorkManager still running after terminal durable row", 20_000) {
+            val work = workStates(id)
+            work.isNotEmpty() && work.all { it.state.isFinished }
+        }
+        waitFor("Terminal job retains progress notification") { manager.activeNotifications.none { it.id == notificationProgressId(id) } }
+        diagnostics("TERMINAL_WORK_VERIFIED")
     }
 
     private fun sourceShare() {
@@ -159,11 +191,27 @@ class NotificationShareTest {
         try {
             saveConsent(context, true)
             sourceShare()
-            waitFor("Actual foreground progress did not appear", 35_000) {
-                store.all().any { it.link.url == url && it.state == ClipState.ACTIVE && it.progress == 25 } &&
-                    manager.activeNotifications.any { it.notification.extras.getInt("android.progress", -1) == 25 }
+            try {
+                waitFor("Actual foreground progress did not appear", 35_000) {
+                    store.all().any { it.link.url == url && it.state == ClipState.ACTIVE && it.progress == 25 } &&
+                        manager.activeNotifications.any { it.notification.extras.getInt("android.progress", -1) == 25 }
+                }
+            } catch (failure: AssertionError) {
+                // Quota/OS-delayed scheduling is NOT an active cancel pass.
+                // Additionally prove the real queued-notification action if that is the actual state.
+                val queued = store.all().singleOrNull { it.link.url == url && it.state == ClipState.QUEUED }
+                if (queued != null) {
+                    val notice = manager.activeNotifications.single { it.id == notificationProgressId(queued.id) }.notification
+                    requireNotNull(notice.actions?.firstOrNull { it.title.toString() == "Отмена" }?.actionIntent).send()
+                    waitFor("Queued cancel did not cancel durable queue") { store.find(queued.id)?.state == ClipState.CANCELED }
+                    assertNull(store.find(queued.id)?.uri)
+                    awaitTerminalWork(queued.id)
+                    android.util.Log.e("KlipsNotificationTest", "QUEUED_CANCEL_VERIFIED_NOT_ACTIVE")
+                }
+                throw failure
             }
             val row = store.all().single { it.link.url == url }
+            diagnostics("ACTIVE_CANCEL_START")
             val notice = manager.activeNotifications.single { it.id == notificationProgressId(row.id) && it.notification.extras.getInt("android.progress", -1) == 25 }.notification
             val cancel = requireNotNull(notice.actions?.firstOrNull { it.title.toString() == "Отмена" }?.actionIntent)
             // Execute the actual notification's broadcast action, not an internal cancellation shortcut.
@@ -172,6 +220,7 @@ class NotificationShareTest {
             assertNull(store.find(row.id)?.uri)
             waitFor("Canceled notification still visible") { manager.activeNotifications.none { it.id == notificationProgressId(row.id) } }
             assertTrue("Canceled clip must not post its own completion", manager.activeNotifications.none { it.id == notificationCompletionId(row.id) })
+            awaitTerminalWork(row.id)
         } finally {
             saveConsent(context, false)
             store.all().filter { it.link.url == url }.forEach { row ->
@@ -250,6 +299,8 @@ class NotificationShareTest {
                 assertTrue(result.getStringExtra("error"), result.getBooleanExtra("granted", false))
                 assertTrue("Actual notification receiver did not read video", result.getBooleanExtra("video", false))
                 assertTrue("Actual notification receiver did not read audio", result.getBooleanExtra("audio", false))
+                awaitTerminalWork(row.id)
+                diagnostics("COMPLETED_REAL_RECEIVER")
             } catch (failure: Throwable) {
                 android.util.Log.e("KlipsNotificationTest", "Notification/chooser diagnostics: " + shell("dumpsys activity activities").lineSequence()
                     .filter { it.contains("topResumedActivity") || it.contains("mResumedActivity") }.joinToString(" "))
@@ -267,5 +318,12 @@ class NotificationShareTest {
             releaseWorker.complete(Unit)
             ClipWorker.syntheticDownload = null
         }
+    }
+    /** Same process and same URL, deliberately completed-share then new active-cancel.
+     * Each subcase also runs in its own fresh instrumentation process.
+     */
+    @Test fun quickShareCompletionThenCancelSequence() {
+        quickShareReturnsProgressDeduplicatesAndUserTapOpensChooser()
+        quickShareCancelNotificationStopsActiveQueue()
     }
 }

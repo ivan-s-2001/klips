@@ -49,18 +49,31 @@ for pkg in app.falseheat.clips.x86audit.test app.falseheat.clips.x86audit; do
   if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then adb uninstall "$pkg" | grep -Fx Success; fi
   if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then echo "Package not removed: $pkg"; exit 1; fi
 done
-adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell pm grant app.falseheat.clips.x86audit android.permission.POST_NOTIFICATIONS
-adb shell am instrument -w -r -e class app.falseheat.clips.NotificationShareTest app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt"
-if ! python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json"; then
-  adb logcat -d -s KlipsNotificationTest:E > "$RUNNER_TEMP/NOTIFICATION-DIAGNOSTIC.txt" || true
-  adb exec-out run-as app.falseheat.clips.x86audit cat files/notification-debug.png > "$RUNNER_TEMP/notification-debug.png" 2>/dev/null || true
-  python3 - "$RUNNER_TEMP/notification-debug.png" <<'PY'
+# Run the ordered scenario first, then each case in a fresh installed
+# disposable app/process. Preserve diagnostics for every invocation, even failure.
+: > "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt"
+: > "$RUNNER_TEMP/NOTIFICATION-DIAGNOSTIC.txt"
+class=app.falseheat.clips.NotificationShareTest
+for method in quickShareCompletionThenCancelSequence quickShareReturnsProgressDeduplicatesAndUserTapOpensChooser quickShareCancelNotificationStopsActiveQueue; do
+  for pkg in app.falseheat.clips.x86audit.test app.falseheat.clips.x86audit; do
+    if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then adb uninstall "$pkg" | grep -Fx Success; fi
+    if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then echo "Package not removed: $pkg"; exit 1; fi
+  done
+  adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+  adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+  adb shell pm grant app.falseheat.clips.x86audit android.permission.POST_NOTIFICATIONS
+  adb shell cmd statusbar collapse
+  adb logcat -c
+  echo "=== CASE $method ===" | tee -a "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt"
+  adb shell am instrument -w -r -e class "$class#$method" app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee -a "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" || true
+  echo "=== CASE $method ===" >> "$RUNNER_TEMP/NOTIFICATION-DIAGNOSTIC.txt"
+  adb logcat -d -s KlipsNotificationTest:E >> "$RUNNER_TEMP/NOTIFICATION-DIAGNOSTIC.txt" || true
+  adb exec-out run-as app.falseheat.clips.x86audit cat files/notification-debug.png > "$RUNNER_TEMP/notification-$method.png" 2>/dev/null || true
+  python3 - "$RUNNER_TEMP/notification-$method.png" "$RUNNER_TEMP/notification-debug.png" <<'PY'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1])
-if not p.is_file() or p.stat().st_size<100 or p.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n':
-    p.unlink(missing_ok=True)
+if p.is_file() and p.stat().st_size>=100 and p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n':
+    pathlib.Path(sys.argv[2]).write_bytes(p.read_bytes())
 PY
-  exit 1
-fi
+done
+python3 scripts/verify-notification-instrumentation.py "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.txt" "$RUNNER_TEMP/NOTIFICATION-ANDROID-RESULTS.json"

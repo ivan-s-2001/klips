@@ -1,4 +1,4 @@
-name: Клипс 0.1.3 — Android 15 real notification tap and receiver
+name: Клипс 0.1.3 — isolated and ordered Android notification scenarios
 on:
   push:
     branches: [test/notification-share-x86]
