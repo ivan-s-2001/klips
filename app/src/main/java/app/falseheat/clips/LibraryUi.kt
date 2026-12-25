@@ -91,7 +91,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class LibraryPage(val label: String, val icon: Int) {
-    VIDEOS("Видео", R.drawable.ic_library), QUEUE("Загрузки", R.drawable.ic_queue), SETTINGS("Настройки", R.drawable.ic_settings)
+    VIDEOS("Видео", R.drawable.ic_library), ALBUMS("Альбомы", R.drawable.ic_albums),
+    QUEUE("Загрузки", R.drawable.ic_queue), SETTINGS("Настройки", R.drawable.ic_settings)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +103,21 @@ internal fun LibraryHome(notifications: () -> Unit) {
     val updater = rememberUpdates()
     var pageName by rememberSaveable { mutableStateOf(LibraryPage.VIDEOS.name) }
     val page = LibraryPage.valueOf(pageName)
+    val albumData=rememberAlbumData()
+    val albums=remember(records,albumData){libraryAlbums(records,albumData)}
+    var selectedAlbumKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedAlbum=albums.firstOrNull{it.key==selectedAlbumKey}
+    var createAlbum by rememberSaveable {mutableStateOf(false)}
+    var renameAlbum by rememberSaveable {mutableStateOf(false)}
+    var addAlbumMembers by rememberSaveable {mutableStateOf(false)}
+    var deleteAlbum by rememberSaveable {mutableStateOf(false)}
+    var albumMenu by remember {mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(page) {
+        if(page!=LibraryPage.ALBUMS) {
+            createAlbum=false;renameAlbum=false;addAlbumMembers=false;deleteAlbum=false;albumMenu=false
+        }
+    }
     var adding by rememberSaveable { mutableStateOf(false) }
     val savedCount = records.count { it.state == ClipState.DONE }
     val preferences = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
@@ -130,13 +146,29 @@ internal fun LibraryHome(notifications: () -> Unit) {
     val focus = LocalFocusManager.current
     val searchFocus = remember { FocusRequester() }
     fun closeSearch() { focus.clearFocus(); searchOpen = false; query = "" }
-    androidx.activity.compose.BackHandler(enabled = page != LibraryPage.VIDEOS && !adding) { pageName = LibraryPage.VIDEOS.name }
+    androidx.activity.compose.BackHandler(enabled = page != LibraryPage.VIDEOS && !adding) {
+        if(page==LibraryPage.ALBUMS && selectedAlbumKey!=null)selectedAlbumKey=null
+        else pageName=LibraryPage.VIDEOS.name
+    }
     androidx.activity.compose.BackHandler(enabled = page == LibraryPage.VIDEOS && searchOpen && !adding) { closeSearch() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
-                KlipsRootHeader(if (page == LibraryPage.VIDEOS) "Клипс" else page.label) {
+                if(page==LibraryPage.ALBUMS && selectedAlbum!=null) {
+                    KlipsPushedHeader(selectedAlbum.title,onBack={selectedAlbumKey=null}) {
+                        if(selectedAlbum.customId!=null) {
+                            IconButton(onClick={addAlbumMembers=true}){Icon(painterResource(R.drawable.ic_plus),contentDescription="Добавить видео в альбом")}
+                            Box {
+                                IconButton(onClick={albumMenu=true}){Icon(painterResource(R.drawable.ic_more),contentDescription="Действия с альбомом")}
+                                DropdownMenu(expanded=albumMenu,onDismissRequest={albumMenu=false}){
+                                    DropdownMenuItem(text={Text("Переименовать")},onClick={albumMenu=false;renameAlbum=true})
+                                    DropdownMenuItem(text={Text("Удалить альбом",color=Omb.colors.error)},onClick={albumMenu=false;deleteAlbum=true})
+                                }
+                            }
+                        }
+                    }
+                } else KlipsRootHeader(if (page == LibraryPage.VIDEOS) "Клипс" else page.label) {
                     if (page == LibraryPage.VIDEOS && savedCount > 0) {
                         IconButton(onClick = { if (searchOpen) closeSearch() else searchOpen = true }) {
                             Icon(painterResource(if (searchOpen) R.drawable.ic_close else R.drawable.ic_search),
@@ -176,7 +208,13 @@ internal fun LibraryHome(notifications: () -> Unit) {
                             }
                         }
                     }
-                    if (page != LibraryPage.SETTINGS) {
+                    if(page==LibraryPage.ALBUMS) {
+                        IconButton(onClick={createAlbum=true}){
+                            Surface(color=Omb.colors.primary,shape=KlipsShapes.pill,modifier=Modifier.size(38.dp)){
+                                Box(contentAlignment=Alignment.Center){Icon(painterResource(R.drawable.ic_plus),contentDescription="Создать альбом",tint=Omb.colors.onPrimary)}
+                            }
+                        }
+                    } else if (page != LibraryPage.SETTINGS) {
                         IconButton(onClick = { adding = true }, modifier = Modifier.testTag("add-link-action")) {
                             Surface(color = Omb.colors.primary, shape = KlipsShapes.pill, modifier = Modifier.size(38.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -209,7 +247,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
                 LibraryPage.entries.forEach { target ->
                     NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
                         icon = { Icon(painterResource(target.icon), contentDescription = null) },
-                        label = { Text(target.label, style = Omb.text.navLabel) })
+                        label = { Text(target.label, style = Omb.text.navLabel, maxLines=2, overflow=TextOverflow.Ellipsis, textAlign=androidx.compose.ui.text.style.TextAlign.Center) })
                 }
             }
         }
@@ -218,11 +256,29 @@ internal fun LibraryHome(notifications: () -> Unit) {
             when (page) {
                 LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, platformFilter, gridMode, gridState,
                     onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
+                LibraryPage.ALBUMS -> if(selectedAlbum==null) AlbumsOverview(albums){selectedAlbumKey=it} else AlbumDetailGrid(selectedAlbum)
                 LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
                 LibraryPage.SETTINGS -> SettingsPage(updater)
             }
         }
     }
+    if(createAlbum)AlbumNameDialog(onDismiss={createAlbum=false}){name->
+        val id=ClipStore.get(context).createAlbum(name)?:return@AlbumNameDialog false
+        withContext(Dispatchers.Main){selectedAlbumKey="custom/$id"}
+        true
+    }
+    val customAlbum=selectedAlbum?.customId
+    if(renameAlbum && customAlbum!=null)AlbumNameDialog(initial=selectedAlbum?.title.orEmpty(),onDismiss={renameAlbum=false}){name->
+        ClipStore.get(context).renameAlbum(customAlbum,name)
+    }
+    if(addAlbumMembers && customAlbum!=null)AlbumPickerDialog(customAlbum,records,albumData.memberships[customAlbum].orEmpty()){addAlbumMembers=false}
+    if(deleteAlbum && customAlbum!=null)AlertDialog(onDismissRequest={deleteAlbum=false},
+        title={Text("Удалить альбом?")},text={Text("Все видео останутся в ленте и галерее.")},
+        confirmButton={TextButton(onClick={
+            deleteAlbum=false
+            scope.launch{if(withContext(Dispatchers.IO){ClipStore.get(context).deleteAlbum(customAlbum)})selectedAlbumKey=null}
+        }){Text("Удалить альбом",color=Omb.colors.error)}},
+        dismissButton={TextButton(onClick={deleteAlbum=false}){Text("Отмена")}})
     if (adding) {
         val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = state,
@@ -366,11 +422,12 @@ internal object GalleryPreviews {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit) {
+internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, removeFromAlbum: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by rememberSaveable(record.id) { mutableStateOf(false) }
     var confirm by rememberSaveable(record.id) { mutableStateOf(false) }
+    var chooseAlbum by rememberSaveable(record.id){mutableStateOf(false)}
     var deleting by remember { mutableStateOf(false) }
     val preview by produceState<Preview?>(null, record.uri, record.updated) {
         value = record.uri?.let { withContext(Dispatchers.IO) { GalleryPreviews.get(context, it) } }
@@ -395,6 +452,8 @@ private fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit) {
                     DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
                     DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
                         onClick = { menu = false; record.uri?.let { if (ClipGallery.share(context, Uri.parse(it))) ClipQueue.markShareOpened(context, record.id) } })
+                    DropdownMenuItem(text = { Text("В альбом") }, enabled=exists,onClick={menu=false;chooseAlbum=true})
+                    if(removeFromAlbum!=null)DropdownMenuItem(text={Text("Убрать из альбома")},onClick={menu=false;removeFromAlbum()})
                     DropdownMenuItem(text = { Text("Удалить", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
@@ -412,6 +471,7 @@ private fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit) {
                 }
             }
     }
+    if(chooseAlbum)AlbumChooserDialog(record.id){chooseAlbum=false}
     if (confirm) AlertDialog(
         onDismissRequest = { if (!deleting) confirm = false },
         title = { Text("Удалить видео?") },

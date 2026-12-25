@@ -10,9 +10,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 /** Private durable queue. No source cookies, accounts, credentials or logs are stored. */
-internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 4) {
+internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 5) {
     private val _changes = MutableStateFlow(0L)
     val changes = _changes.asStateFlow()
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+    private fun createAlbumTables(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS albums(
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)""")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS album_members(
+            album_id TEXT NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+            clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+            PRIMARY KEY(album_id,clip_id))""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS album_members_clip ON album_members(clip_id)")
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE clips (
             id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, quality TEXT NOT NULL,
@@ -20,6 +33,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             uri TEXT, error TEXT, file_name TEXT, silent INTEGER NOT NULL DEFAULT 0, title TEXT, duration_seconds INTEGER NOT NULL DEFAULT 0,
             width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, share_pending INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("CREATE INDEX clips_state ON clips(state, created)")
+        createAlbumTables(db)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE clips ADD COLUMN silent INTEGER NOT NULL DEFAULT 0")
@@ -30,6 +44,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             db.execSQL("ALTER TABLE clips ADD COLUMN height INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 4) db.execSQL("ALTER TABLE clips ADD COLUMN share_pending INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 5) createAlbumTables(db)
     }
     private fun changed() { _changes.value = _changes.value + 1 }
 
@@ -149,6 +164,85 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         val ok = writableDatabase.delete("clips", "id=?", arrayOf(id)) == 1
         if (ok) changed()
         return ok
+    }
+
+
+    @Synchronized fun albums(): List<ClipAlbum> =
+        readableDatabase.rawQuery("SELECT id,name,created FROM albums ORDER BY created DESC,id DESC", null).use { c ->
+            buildList { while(c.moveToNext()) add(ClipAlbum(c.getString(0), c.getString(1), c.getLong(2))) }
+        }
+
+    @Synchronized fun albumMemberships(): Map<String, Set<String>> =
+        readableDatabase.rawQuery("SELECT album_id,clip_id FROM album_members ORDER BY album_id,clip_id", null).use { c ->
+            val rows = linkedMapOf<String, MutableSet<String>>()
+            while(c.moveToNext()) rows.getOrPut(c.getString(0)){ linkedSetOf() }.add(c.getString(1))
+            rows.mapValues { it.value.toSet() }
+        }
+
+    @Synchronized fun albumData(): AlbumData = AlbumData(albums(), albumMemberships())
+
+    @Synchronized fun createAlbum(rawName:String): String? {
+        val name = cleanAlbumName(rawName) ?: return null
+        val id=UUID.randomUUID().toString()
+        val inserted=writableDatabase.insertWithOnConflict("albums",null,ContentValues().apply {
+            put("id",id);put("name",name);put("name_key",albumNameKey(name));put("created",System.currentTimeMillis())
+        },SQLiteDatabase.CONFLICT_IGNORE)
+        return if(inserted!=-1L) { changed();id } else null
+    }
+
+    @Synchronized fun renameAlbum(id:String,rawName:String): Boolean {
+        val name=cleanAlbumName(rawName)?:return false
+        val changedRow=writableDatabase.updateWithOnConflict("albums",ContentValues().apply {
+            put("name",name);put("name_key",albumNameKey(name))
+        },"id=?",arrayOf(id),SQLiteDatabase.CONFLICT_IGNORE)==1
+        if(changedRow)changed()
+        return changedRow
+    }
+
+    /** Delete only the album and its links. Existing MediaStore files and clip history stay. */
+    @Synchronized fun deleteAlbum(id:String):Boolean {
+        val ok=writableDatabase.delete("albums","id=?",arrayOf(id))==1
+        if(ok)changed()
+        return ok
+    }
+
+    /** Apply explicit selection deltas atomically. Deleted/non-DONE clips cannot be resurrected,
+     * and adding the same clip twice is idempotent. Do not copy any media file.
+     */
+    @Synchronized fun updateAlbumMembers(albumId:String,add:Set<String>,remove:Set<String>):Boolean {
+        if(add.intersect(remove).isNotEmpty())return false
+        val db=writableDatabase
+        if(db.rawQuery("SELECT 1 FROM albums WHERE id=?",arrayOf(albumId)).use{!it.moveToFirst()})return false
+        db.beginTransaction()
+        try {
+            remove.forEach { id -> db.delete("album_members","album_id=? AND clip_id=?",arrayOf(albumId,id)) }
+            add.forEach { id ->
+                val row=find(id)
+                if(row?.state==ClipState.DONE && row.uri!=null) db.insertWithOnConflict("album_members",null,
+                    ContentValues().apply{put("album_id",albumId);put("clip_id",id)},SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+        return true
+    }
+
+    /** One transaction for a video assigned to multiple custom albums. */
+    @Synchronized fun updateClipAlbums(clipId:String,add:Set<String>,remove:Set<String>):Boolean {
+        if(add.intersect(remove).isNotEmpty())return false
+        val row=find(clipId)?:return false
+        if(row.state!=ClipState.DONE || row.uri==null)return false
+        val db=writableDatabase
+        if(add.any { id -> !db.rawQuery("SELECT 1 FROM albums WHERE id=?",arrayOf(id)).use{it.moveToFirst()} })return false
+        db.beginTransaction()
+        try {
+            remove.forEach { id -> db.delete("album_members","album_id=? AND clip_id=?",arrayOf(id,clipId)) }
+            add.forEach { id -> db.insertWithOnConflict("album_members",null,
+                ContentValues().apply{put("album_id",id);put("clip_id",clipId)},SQLiteDatabase.CONFLICT_IGNORE) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+        return true
     }
 
     companion object {

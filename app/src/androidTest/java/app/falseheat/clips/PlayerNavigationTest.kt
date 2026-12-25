@@ -19,6 +19,7 @@ class PlayerNavigationTest {
     @Test fun physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip() {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val instr=InstrumentationRegistry.getInstrumentation()
+        val mode=InstrumentationRegistry.getArguments().getString("designMode","default")
         val store=ClipStore.get(ctx)
         saveConsent(ctx,false)
         val rows=mutableListOf<Pair<String,android.net.Uri>>()
@@ -77,6 +78,7 @@ class PlayerNavigationTest {
                     shell("input swipe $x $y1 $x $y2 300")
                 }
                 waitPlaying(true) // actual local looping video
+                captureCandidateScreenshot("reels-$mode.png")
                 shell("input tap ${w/2} ${h/2}");waitPlaying(false)
                 shell("input tap ${w/2} ${h/2}");waitPlaying(true)
                 var previous: android.widget.VideoView?=null

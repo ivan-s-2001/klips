@@ -95,7 +95,7 @@ class PersistenceVerifyTest {
         assertEquals(90, row.height)
         assertEquals(123456789L, row.created)
         assertFalse(row.sharePending)
-        assertEquals(4, store.readableDatabase.version)
+        assertEquals(5, store.readableDatabase.version)
         val uri = Uri.parse(requireNotNull(row.uri))
         assertEquals(false, ClipGallery.pending(ctx.contentResolver, uri))
         val extractor = MediaExtractor()

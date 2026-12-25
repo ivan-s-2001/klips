@@ -76,12 +76,14 @@ class PlayerActivity : ComponentActivity() {
         val query = intent.getStringExtra("query").orEmpty().take(100)
         val sort = runCatching { VideoSort.valueOf(intent.getStringExtra("sort").orEmpty()) }.getOrDefault(VideoSort.NEWEST)
         val filter = runCatching { GalleryFilter.valueOf(intent.getStringExtra("filter").orEmpty()) }.getOrDefault(GalleryFilter.ALL)
+        val albumKey=intent.getStringExtra("album_key")
         setContent {
             KlipsTheme {
                 val rows by produceState<List<ClipRecord>?>(null) {
                     value = withContext(Dispatchers.IO) {
                         val store = ClipStore.get(applicationContext)
-                        val ordered = filteredGalleryVideos(store.all(), query, sort, filter)
+                        val ordered = if(albumKey!=null)libraryAlbums(store.all(),store.albumData()).firstOrNull{it.key==albumKey}?.records.orEmpty()
+                            else filteredGalleryVideos(store.all(), query, sort, filter)
                         val selected = selectedId
                         if (selected != null && ordered.none { it.id == selected })
                             store.find(selected)?.takeIf { it.state == ClipState.DONE && it.uri != null }?.let { listOf(it) }.orEmpty()
@@ -116,6 +118,7 @@ class PlayerActivity : ComponentActivity() {
         val pager = rememberPagerState(initialPage = initialIndex) { rows.size }
         var ready by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
+        var chooseAlbum by remember { mutableStateOf(false) }
         var confirmDelete by remember { mutableStateOf(false) }
         var deleting by remember { mutableStateOf(false) }
         var progress by remember { mutableFloatStateOf(0f) }
@@ -123,7 +126,7 @@ class PlayerActivity : ComponentActivity() {
         LaunchedEffect(Unit) { pager.scrollToPage(initialIndex); ready = true }
         LaunchedEffect(ready, pager.settledPage) {
             if (ready) {
-                val next = rows[pager.settledPage].id
+                val next = rows[pager.settledPage.coerceIn(0,rows.lastIndex)].id
                 if (next != selectedId) {
                     videoView?.let(::releaseVideo)
                     selectedId = next
@@ -143,7 +146,7 @@ class PlayerActivity : ComponentActivity() {
                 delay(250)
             }
         }
-        val row = rows[pager.settledPage]
+        val row = rows[pager.settledPage.coerceIn(0,rows.lastIndex)]
         Box(Modifier.fillMaxSize().background(Color.Black).semantics {
             contentDescription = row.displayTitle
             customActions = buildList {
@@ -169,12 +172,15 @@ class PlayerActivity : ComponentActivity() {
                 }
                 Column(Modifier.align(Alignment.BottomEnd).zIndex(1f).padding(end = 12.dp, bottom = 64.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ReelAction(R.drawable.ic_share, "Поделиться") {
+                    ReelAction(R.drawable.ic_share, if(row.silent)"Поделиться без звука" else "Поделиться") {
                         val uri = row.uri?.let(Uri::parse) ?: return@ReelAction
                         userPaused = true
                         videoView?.pause()
                         if (ClipGallery.share(this@PlayerActivity, uri)) ClipQueue.markShareOpened(this@PlayerActivity, row.id)
                         else Toast.makeText(this@PlayerActivity, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
+                    }
+                    ReelAction(R.drawable.ic_album_add,"В альбом") {
+                        userPaused=true;videoView?.pause();chooseAlbum=true
                     }
                     Box {
                         ReelAction(R.drawable.ic_more, "Действия с видео") { menu = true }
@@ -201,6 +207,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
+        if(chooseAlbum)AlbumChooserDialog(row.id){chooseAlbum=false}
         if (confirmDelete) AlertDialog(
             onDismissRequest = { if(!deleting) confirmDelete=false },
             title = { Text("Удалить видео?") },
@@ -288,9 +295,9 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() { videoView?.stopPlayback();videoView=null;super.onDestroy() }
 
     companion object {
-        internal fun open(context:Context,id:String,query:String="",sort:VideoSort=VideoSort.NEWEST,filter:GalleryFilter=GalleryFilter.ALL) {
+        internal fun open(context:Context,id:String,query:String="",sort:VideoSort=VideoSort.NEWEST,filter:GalleryFilter=GalleryFilter.ALL,albumKey:String?=null) {
             context.startActivity(Intent(context,PlayerActivity::class.java).putExtra("id",id)
-                .putExtra("query",query).putExtra("sort",sort.name).putExtra("filter",filter.name))
+                .putExtra("query",query).putExtra("sort",sort.name).putExtra("filter",filter.name).putExtra("album_key",albumKey))
         }
     }
 }

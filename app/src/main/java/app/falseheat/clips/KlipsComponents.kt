@@ -68,11 +68,14 @@ internal fun KlipsRootHeader(title: String, actions: @Composable RowScope.() -> 
 }
 
 @Composable
-internal fun KlipsPushedHeader(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun KlipsPushedHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = maxWidth < 320.dp || (maxWidth < 440.dp && LocalDensity.current.fontScale >= 1.45f)
         Column {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                if(onBack!=null)androidx.compose.material3.IconButton(onClick=onBack) {
+                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_back),contentDescription="Назад")
+                }
                 Text(title, modifier = Modifier.weight(1f).semantics { heading() }, style = Omb.text.barTitle, color = Omb.colors.text)
                 if (!stack) actions()
             }
