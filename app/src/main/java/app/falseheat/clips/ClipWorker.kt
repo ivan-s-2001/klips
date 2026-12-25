@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -107,17 +108,17 @@ internal object ClipQueue {
      */
     fun openPendingShare(activity: android.app.Activity, id: String, allowSilent: Boolean): PendingShareOpen {
         val db = ClipStore.get(activity.applicationContext)
-        val row = db.find(id) ?: return PendingShareOpen.UNAVAILABLE
+        val row = db.effective(id) ?: return PendingShareOpen.UNAVAILABLE
         val uri = row.uri?.let(Uri::parse) ?: return PendingShareOpen.UNAVAILABLE
         if (row.state != ClipState.DONE || uri.scheme != "content" || uri.authority != "media" ||
             ClipGallery.pending(activity.contentResolver, uri) != false) return PendingShareOpen.UNAVAILABLE
         if (row.silent && !allowSilent) return PendingShareOpen.SILENT
-        if (!db.claimPendingShare(id)) return PendingShareOpen.ALREADY_CLAIMED
+        if (!db.claimPendingShare(row.id)) return PendingShareOpen.ALREADY_CLAIMED
         return if (ClipGallery.share(activity, uri)) {
-            activity.getSystemService(NotificationManager::class.java).cancel(notificationId(id) xor 0x20000000)
+            activity.getSystemService(NotificationManager::class.java).cancel(notificationId(row.id) xor 0x20000000)
             PendingShareOpen.OPENED
         } else {
-            if (db.restorePendingShare(id)) postCompletionNotification(activity.applicationContext, id, row.silent)
+            if (db.restorePendingShare(row.id)) postCompletionNotification(activity.applicationContext, row.id, row.silent)
             PendingShareOpen.FAILED
         }
     }
@@ -278,6 +279,18 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             // foreground update and can regress a real 25% to 0%.
             // Conflate native callback bursts, serialize the suspend updates,
             // and finish the collector before the media publication.
+            val fixture = if (BuildConfig.DEBUG) syntheticDownload else null
+            val record = if (fixture != null) initial else {
+                val canonical = runInterruptible(Dispatchers.IO) { resolvePublicShare(initial.link) }
+                val link = (parseSharedClip(canonical) as? LinkResult.Accepted)?.link ?: throw PublicAccessFailure(ClipError.SHARE_LINK)
+                val target = withContext(Dispatchers.IO) { db.registerResolved(id,link) } ?: return@withLock Result.success()
+                if (target != id) {
+                    val existing = withContext(Dispatchers.IO) { db.find(target) }
+                    if(existing?.state == ClipState.DONE) postCompletionNotification(ctx,target,existing.silent)
+                    return@withLock Result.success()
+                }
+                initial.copy(link=link)
+            }
             val downloaded = coroutineScope {
                 val updates = Channel<Int>(Channel.CONFLATED)
                 val collector = launch {
@@ -300,9 +313,8 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
                 }
                 try {
                     // Only debug instrumentation can substitute a locally generated fixture.
-                    val fixture = if (BuildConfig.DEBUG) syntheticDownload else null
-                    val result = if (fixture != null) fixture(ctx, initial, dir) { reportProgress(it) }
-                        else ClipEngine.download(ctx, initial, dir) { reportProgress(it) }
+                    val result = if (fixture != null) fixture(ctx, record, dir) { reportProgress(it) }
+                        else ClipEngine.download(ctx, record, dir) { reportProgress(it) }
                     reportProgress(100, finished = true)
                     result
                 } finally {

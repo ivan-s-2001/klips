@@ -28,6 +28,9 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             PRIMARY KEY(album_id,clip_id))""")
         db.execSQL("CREATE INDEX IF NOT EXISTS album_members_clip ON album_members(clip_id)")
     }
+    private fun createAliasTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS clip_aliases(media_key TEXT PRIMARY KEY, clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE)")
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE clips (
             id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, quality TEXT NOT NULL,
@@ -38,6 +41,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             media_key TEXT, redirect_to TEXT)""")
         db.execSQL("CREATE INDEX clips_state ON clips(state, created)")
         createAlbumTables(db)
+        createAliasTable(db)
         db.execSQL("CREATE INDEX clips_identity ON clips(media_key,state,activity_at)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -63,6 +67,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
                 } }
             }
             keys.forEach { (id,key) -> db.update("clips", ContentValues().apply { put("media_key",key) }, "id=?", arrayOf(id)) }
+            createAliasTable(db)
             db.execSQL("CREATE INDEX clips_identity ON clips(media_key,state,activity_at)")
         }
     }
@@ -95,8 +100,8 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         db.beginTransaction()
         try {
             val matches = db.rawQuery(
-                "SELECT * FROM clips WHERE media_key=? AND redirect_to IS NULL ORDER BY activity_at DESC,id DESC",
-                arrayOf(key)
+                "SELECT * FROM clips WHERE (media_key=? OR id=(SELECT clip_id FROM clip_aliases WHERE media_key=?)) AND redirect_to IS NULL ORDER BY activity_at DESC,id DESC",
+                arrayOf(key,key)
             ).use { c -> buildList { while(c.moveToNext()) add(c.record()) } }
             // Existing visible and readable video wins, regardless of requested format or route.
             val done = matches.firstOrNull { it.state == ClipState.DONE && savedFileExists(it) }
@@ -128,6 +133,61 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             db.endTransaction()
             changed()
         }
+    }
+
+    /** Record a verified same-platform first-party redirect before any media download.
+     * Workers are serialized, and the same store lock protects request creation. */
+    @Synchronized fun registerResolved(id: String, resolved: ClipLink): String? {
+        check((parseSharedClip(resolved.url) as? LinkResult.Accepted)?.link == resolved)
+        val current = find(id) ?: return null
+        if (current.state != ClipState.ACTIVE || current.link.platform != resolved.platform) return null
+        val key = requireNotNull(mediaIdentity(resolved))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val others = db.rawQuery(
+                "SELECT * FROM clips WHERE media_key=? AND id<>? AND redirect_to IS NULL ORDER BY activity_at DESC,id DESC",
+                arrayOf(key,id)
+            ).use { c -> buildList { while(c.moveToNext()) add(c.record()) } }
+            val target = others.firstOrNull { it.state == ClipState.DONE && savedFileExists(it) }
+                ?: others.firstOrNull { !it.state.terminal }
+            val selected = target?.id ?: id
+            current.mediaKey?.let { former ->
+                if (former != key) db.insertWithOnConflict("clip_aliases",null,ContentValues().apply {
+                    put("media_key",former); put("clip_id",selected)
+                },SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            if (target == null) {
+                check(db.update("clips",ContentValues().apply { put("media_key",key);put("url",resolved.url) },
+                    "id=?",arrayOf(id))==1)
+            } else {
+                check(db.update("clips",ContentValues().apply {
+                    put("activity_at",maxOf(current.activityAt,target.activityAt))
+                    if(current.sharePending)put("share_pending",1)
+                },"id=?",arrayOf(selected))==1)
+                check(db.update("clips",ContentValues().apply {
+                    put("state",ClipState.CANCELED.name);put("redirect_to",selected);put("share_pending",0)
+                },"id=?",arrayOf(id))==1)
+                // Any past alias pointing to this row now follows the canonical target.
+                db.update("clip_aliases",ContentValues().apply{put("clip_id",selected)},"clip_id=?",arrayOf(id))
+            }
+            db.setTransactionSuccessful()
+            return selected
+        } finally {
+            db.endTransaction()
+            changed()
+        }
+    }
+
+    @Synchronized fun effective(id: String): ClipRecord? {
+        var row = find(id) ?: return null
+        val seen = mutableSetOf(id)
+        while(row.redirectTo != null) {
+            val target = row.redirectTo ?: break
+            if(!seen.add(target))return null
+            row = find(target) ?: return null
+        }
+        return row
     }
 
     private fun savedFileExists(row: ClipRecord): Boolean {

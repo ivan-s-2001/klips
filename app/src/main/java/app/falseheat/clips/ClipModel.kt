@@ -91,3 +91,15 @@ fun libraryVideos(records: List<ClipRecord>, query: String, sort: VideoSort): Li
         VideoSort.TITLE -> visible.sortedWith(compareBy<ClipRecord> { it.displayTitle.lowercase(java.util.Locale.ROOT) }.thenByDescending { it.activityAt })
     }
 }
+
+/** Resolve only durable alias IDs; missing targets and cycles never expose wrong files. */
+internal fun effectiveGalleryRecord(records: List<ClipRecord>, id: String): ClipRecord? {
+    var row = records.firstOrNull { it.id == id } ?: return null
+    val seen = mutableSetOf(id)
+    while (row.redirectTo != null) {
+        val next = row.redirectTo ?: break
+        if (!seen.add(next)) return null
+        row = records.firstOrNull { it.id == next } ?: return null
+    }
+    return row
+}

@@ -311,7 +311,7 @@ private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: Strin
     var waitingId by rememberSaveable { mutableStateOf(queuedId) }
     val owner = LocalLifecycleOwner.current
     val lifecycleState by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
-    val row = records.firstOrNull { it.id == waitingId }
+    val row = waitingId?.let { id -> effectiveGalleryRecord(records,id) }
     LaunchedEffect(row?.state, lifecycleState, flowState.autoOpen, focused) {
         // Android background Activity launch restrictions: only a truly visible,
         // focused, unlocked Activity may open the chooser automatically.
