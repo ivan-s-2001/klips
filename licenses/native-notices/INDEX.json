@@ -1,0 +1,68 @@
+{
+  "status": "partial-primary-notices-not-complete",
+  "files": [
+    {
+      "path": "licenses/native-notices/cpython-3.12.11-LICENSE.txt",
+      "upstreamRepository": "python/cpython",
+      "upstreamRef": "v3.12.11",
+      "upstreamPath": "LICENSE",
+      "gitBlobSha1": "f26bcf4d2de6eb136e31006ca3ab447d5e488adf"
+    },
+    {
+      "path": "licenses/native-notices/ffmpeg-7.1.1-COPYING.GPLv3.txt",
+      "upstreamRepository": "FFmpeg/FFmpeg",
+      "upstreamRef": "n7.1.1",
+      "upstreamPath": "COPYING.GPLv3",
+      "gitBlobSha1": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+    },
+    {
+      "path": "licenses/native-notices/ffmpeg-7.1.1-COPYING.LGPLv2.1.txt",
+      "upstreamRepository": "FFmpeg/FFmpeg",
+      "upstreamRef": "n7.1.1",
+      "upstreamPath": "COPYING.LGPLv2.1",
+      "gitBlobSha1": "58af0d3787aec7d6f8d833535d64879156e7ec23"
+    },
+    {
+      "path": "licenses/native-notices/ffmpeg-7.1.1-COPYING.LGPLv3.txt",
+      "upstreamRepository": "FFmpeg/FFmpeg",
+      "upstreamRef": "n7.1.1",
+      "upstreamPath": "COPYING.LGPLv3",
+      "gitBlobSha1": "65c5ca88a67c30becee01c5a8816d964b03862f9"
+    },
+    {
+      "path": "licenses/native-notices/ffmpeg-7.1.1-LICENSE.md",
+      "upstreamRepository": "FFmpeg/FFmpeg",
+      "upstreamRef": "n7.1.1",
+      "upstreamPath": "LICENSE.md",
+      "gitBlobSha1": "613070e1b631a919a74c862f2a75a0f249a631ff"
+    },
+    {
+      "path": "licenses/native-notices/pycryptodome-3.23.0-LICENSE.rst",
+      "upstreamRepository": "Legrandin/pycryptodome",
+      "upstreamRef": "38ce5293685dea957f4e7a77451351299a6ac0c2",
+      "upstreamPath": "LICENSE.rst",
+      "gitBlobSha1": "3008ff765498c33c020f3a3819e57771595a9309"
+    },
+    {
+      "path": "licenses/native-notices/mutagen-1.47.0-COPYING.txt",
+      "upstreamRepository": "quodlibet/mutagen",
+      "upstreamRef": "e38a475b4e00e248e04c50901d75b526464550d3",
+      "upstreamPath": "COPYING",
+      "gitBlobSha1": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+    },
+    {
+      "path": "licenses/native-recipes/pycryptodome-setup.py",
+      "upstreamRepository": "Legrandin/pycryptodome",
+      "upstreamRef": "38ce5293685dea957f4e7a77451351299a6ac0c2",
+      "upstreamPath": "setup.py",
+      "gitBlobSha1": "49fa9069de864605bc8e23c19f2b3cfc73a8f765"
+    },
+    {
+      "path": "licenses/native-recipes/pycryptodome-compiler_opt.py",
+      "upstreamRepository": "Legrandin/pycryptodome",
+      "upstreamRef": "38ce5293685dea957f4e7a77451351299a6ac0c2",
+      "upstreamPath": "compiler_opt.py",
+      "gitBlobSha1": "a2711c09b6a898af00962302e060cbcd5dc73075"
+    }
+  ]
+}

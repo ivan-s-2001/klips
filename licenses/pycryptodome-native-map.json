@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/Legrandin/pycryptodome/tree/38ce5293685dea957f4e7a77451351299a6ac0c2",
+  "setupPyGitBlob": "49fa9069de864605bc8e23c19f2b3cfc73a8f765",
+  "compilerOptionsGitBlob": "a2711c09b6a898af00962302e060cbcd5dc73075",
+  "version": "3.23.0",
+  "observedArchive": "Maven youtubedl-android library 0.18.1 arm64-v8a libpython.zip.so; reviewed 2026-12-25",
+  "binaryArchiveSha256": "7edecb6c9bd3a94456168d44911d8aea9f917bedef90c320a29500d92ac3eb62",
+  "observed": [
+    {
+      "module": "Cryptodome/Hash/_MD2.abi3.so",
+      "sources": [
+        "src/MD2.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_MD4.abi3.so",
+      "sources": [
+        "src/MD4.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_MD5.abi3.so",
+      "sources": [
+        "src/MD5.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_SHA1.abi3.so",
+      "sources": [
+        "src/SHA1.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_SHA256.abi3.so",
+      "sources": [
+        "src/SHA256.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_SHA224.abi3.so",
+      "sources": [
+        "src/SHA224.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_SHA384.abi3.so",
+      "sources": [
+        "src/SHA384.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_SHA512.abi3.so",
+      "sources": [
+        "src/SHA512.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_RIPEMD160.abi3.so",
+      "sources": [
+        "src/RIPEMD160.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_keccak.abi3.so",
+      "sources": [
+        "src/keccak.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_BLAKE2b.abi3.so",
+      "sources": [
+        "src/blake2b.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_BLAKE2s.abi3.so",
+      "sources": [
+        "src/blake2s.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_ghash_portable.abi3.so",
+      "sources": [
+        "src/ghash_portable.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Hash/_poly1305.abi3.so",
+      "sources": [
+        "src/poly1305.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_aes.abi3.so",
+      "sources": [
+        "src/AES.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_arc2.abi3.so",
+      "sources": [
+        "src/ARC2.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_blowfish.abi3.so",
+      "sources": [
+        "src/blowfish.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_eksblowfish.abi3.so",
+      "sources": [
+        "src/blowfish_eks.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_cast.abi3.so",
+      "sources": [
+        "src/CAST.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_des.abi3.so",
+      "sources": [
+        "src/DES.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_des3.abi3.so",
+      "sources": [
+        "src/DES3.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Util/_cpuid_c.abi3.so",
+      "sources": [
+        "src/cpuid.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_pkcs1_decode.abi3.so",
+      "sources": [
+        "src/pkcs1_decode.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_ecb.abi3.so",
+      "sources": [
+        "src/raw_ecb.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_cbc.abi3.so",
+      "sources": [
+        "src/raw_cbc.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_cfb.abi3.so",
+      "sources": [
+        "src/raw_cfb.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_ofb.abi3.so",
+      "sources": [
+        "src/raw_ofb.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_ctr.abi3.so",
+      "sources": [
+        "src/raw_ctr.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_ocb.abi3.so",
+      "sources": [
+        "src/raw_ocb.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_ARC4.abi3.so",
+      "sources": [
+        "src/ARC4.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_Salsa20.abi3.so",
+      "sources": [
+        "src/Salsa20.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_chacha20.abi3.so",
+      "sources": [
+        "src/chacha20.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Protocol/_scrypt.abi3.so",
+      "sources": [
+        "src/scrypt.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Util/_strxor.abi3.so",
+      "sources": [
+        "src/strxor.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/PublicKey/_ec_ws.abi3.so",
+      "sources": [
+        "src/ec_ws.c",
+        "src/mont.c",
+        "src/p256_table.c",
+        "src/p384_table.c",
+        "src/p521_table.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/PublicKey/_curve25519.abi3.so",
+      "sources": [
+        "src/curve25519.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/PublicKey/_curve448.abi3.so",
+      "sources": [
+        "src/curve448.c",
+        "src/mont1.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/PublicKey/_ed25519.abi3.so",
+      "sources": [
+        "src/ed25519.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/PublicKey/_ed448.abi3.so",
+      "sources": [
+        "src/ed448.c",
+        "src/mont2.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Math/_modexp.abi3.so",
+      "sources": [
+        "src/modexp.c",
+        "src/mont3.c"
+      ]
+    }
+  ],
+  "notShippedArm64OptionalX86": [
+    {
+      "module": "Cryptodome/Hash/_ghash_clmul.abi3.so",
+      "sources": [
+        "src/ghash_clmul.c"
+      ]
+    },
+    {
+      "module": "Cryptodome/Cipher/_raw_aesni.abi3.so",
+      "sources": [
+        "src/AESNI.c"
+      ]
+    }
+  ],
+  "missing": [],
+  "unresolved": "Exact original Android cross-compilation compiler flags/build environment were not attested by upstream; mapping is source correspondence evidence, not proof of build provenance."
+}
