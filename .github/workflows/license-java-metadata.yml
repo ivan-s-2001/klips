@@ -1,0 +1,61 @@
+name: Закрытый аудит Java runtime и исходных рецептов (без APK)
+on:
+  push:
+    branches: [license/source-audit]
+    paths: ['.github/workflows/license-java-metadata.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/license/source-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Проверить рецепты и SHA точных источников
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/prepare-narrow-ffmpeg.py scripts/package-rebuilt-runtime.py
+          bash -n scripts/rebuild-native-runtime-from-source.sh
+          printf '%s  %s\n' 0078e6bdd280fd89e1b883174387aae84b3eae2ee263416a5f8a14ee7f179ae9 licenses/native-notices/mozilla-certdata-2025-09-09.txt | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/klips-final-license-evidence"
+          dest="$RUNNER_TEMP/klips-final-license-evidence/pycryptodomex-3.23.0.tar.gz"
+          if curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 60 https://github.com/Legrandin/pycryptodome/archive/refs/tags/v3.23.0x.tar.gz -o "$dest"; then
+            if ! printf '%s  %s\n' d3e12d349f62a8c3bd2e7056e2eea925abcfcdd9e2b07bff091bcc05837ac869 "$dest" | sha256sum -c; then rm -f "$dest"; echo 'PyCryptodome archive SHA mismatch; exact Git tree already retained; no substitution.'; fi
+          else
+            rm -f "$dest"
+            echo 'PyCryptodome archive network unavailable; exact Git tree already retained.'
+          fi
+      - name: Разрешить только метаданные releaseRuntimeClasspath
+        env:
+          KLIPS_JAVA_LICENSE_OUT: ${{ runner.temp }}/klips-final-license-evidence/java
+        run: ./gradlew --no-configuration-cache --init-script scripts/resolve-release-licenses.gradle :collectReleaseLicenseInventory
+      - name: Добавить проверенные метаданные в закрытый аудит
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          tag="license-review-e5accc6a6799be84e5a25dbc2635ecd69daa8c18"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName,targetCommitish | jq -e --arg tag "$tag" '.isDraft and .tagName == $tag and .targetCommitish == "e5accc6a6799be84e5a25dbc2635ecd69daa8c18"'
+          src="$RUNNER_TEMP/klips-final-license-evidence"
+          cp licenses/native-build-evidence.json "$src/"
+          cp licenses/COLLECTION-STATUS.md "$src/previous-collection-status.md"
+          tar -C "$src" -cf "$RUNNER_TEMP/java-native-evidence-supplement.tar" .
+          sha256sum "$RUNNER_TEMP/java-native-evidence-supplement.tar"
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$src/java/JAVA-RUNTIME-GRAPH.json" "$RUNNER_TEMP/java-native-evidence-supplement.tar"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'

@@ -1,0 +1,68 @@
+{
+  "license": "Apache-2.0 WITH LLVM-exception plus legacy notices",
+  "entries": [
+    {
+      "path": "licenses/native-notices/llvm-libcxx-LICENSE.txt",
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "gitBlob": "e159d283443f92ac78b964d2bccebe8f95d5d445",
+      "upstreamRefs": [
+        "3b5e7c83a6e226d5bd7ed2e9b67449b64812074c",
+        "3c92011b600bdf70424e2547594dd461fe411a41"
+      ],
+      "exactAndroidForkMatch": [],
+      "source": "https://github.com/llvm/llvm-project/blob/3b5e7c83a6e226d5bd7ed2e9b67449b64812074c/libcxx/LICENSE.TXT"
+    },
+    {
+      "path": "licenses/native-notices/llvm-libcxxabi-LICENSE.txt",
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+      "gitBlob": "b75c0441bcd5be32b5a07e2a1ffc7e67b6d99f16",
+      "upstreamRefs": [
+        "3b5e7c83a6e226d5bd7ed2e9b67449b64812074c",
+        "3c92011b600bdf70424e2547594dd461fe411a41"
+      ],
+      "exactAndroidForkMatch": [
+        "r522817"
+      ],
+      "source": "https://github.com/llvm/llvm-project/blob/3b5e7c83a6e226d5bd7ed2e9b67449b64812074c/libcxxabi/LICENSE.TXT"
+    },
+    {
+      "path": "licenses/native-notices/llvm-libunwind-LICENSE.txt",
+      "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d",
+      "gitBlob": "1e3120621caeb62648745a42f7a9a25d1e2731ab",
+      "upstreamRefs": [
+        "3b5e7c83a6e226d5bd7ed2e9b67449b64812074c",
+        "3c92011b600bdf70424e2547594dd461fe411a41"
+      ],
+      "exactAndroidForkMatch": [
+        "r530567e",
+        "r522817"
+      ],
+      "source": "https://github.com/llvm/llvm-project/blob/3b5e7c83a6e226d5bd7ed2e9b67449b64812074c/libunwind/LICENSE.TXT"
+    },
+    {
+      "path": "licenses/native-notices/llvm-compiler-rt-LICENSE.txt",
+      "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+      "gitBlob": "5a79a1b9d5cb0af9a779751f07033e44ca3b14d8",
+      "upstreamRefs": [
+        "3b5e7c83a6e226d5bd7ed2e9b67449b64812074c",
+        "3c92011b600bdf70424e2547594dd461fe411a41"
+      ],
+      "exactAndroidForkMatch": [
+        "r530567e"
+      ],
+      "source": "https://github.com/llvm/llvm-project/blob/3b5e7c83a6e226d5bd7ed2e9b67449b64812074c/compiler-rt/LICENSE.TXT"
+    },
+    {
+      "path": "licenses/native-notices/llvm-llvm-LICENSE.txt",
+      "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+      "gitBlob": "fa6ac540007032cbd0ec772a1c72e6cb5527a4fe",
+      "upstreamRefs": [
+        "3b5e7c83a6e226d5bd7ed2e9b67449b64812074c",
+        "3c92011b600bdf70424e2547594dd461fe411a41"
+      ],
+      "exactAndroidForkMatch": [],
+      "source": "https://github.com/llvm/llvm-project/blob/3b5e7c83a6e226d5bd7ed2e9b67449b64812074c/llvm/LICENSE.TXT"
+    }
+  ],
+  "scope": "Exact base revisions; selected Android fork license byte matches documented; others network unavailable."
+}
