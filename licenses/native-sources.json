@@ -914,10 +914,10 @@
     }
   ],
   "unresolved": [
-    "Original prebuilt Maven native AAR source correspondence remains unconfirmed by upstream: exact Termux snapshot is a strong candidate, not an attested build input. No requirement for bit-identical rebuild is assumed; actual complete corresponding source and build scripts must match.",
-    "NDK libc++ exact LLVM and Android patch source revisions mapped from binary markers and official manifests; both pinned LLVM source trees timed out, exact official Gitiles links recorded. Two llvm_android patches trees fetched, notice review pending.",
-    "PyCryptodome 3.23.0 exact source and 40/40 arm64 native extension mapping verified; original Android compiler invocation and old zipapp lazy-build workflow remain to be confirmed. Other ABI native extension inventory should be checked against exact source build.",
-    "67/67 pinned source archives and 13/15 pinned source trees physically collected. 289 candidate notice files extracted; review all attribution/licensing terms, Mozilla CA certificate source and LLVM Android patch notices, Java/Kotlin transitive dependency notices; public source gate remains closed."
+    "Actual original GPL native AAR source/packaging correspondence not fully attested: FFmpeg full feature config and CPython recipe flags coincide exactly with candidate Termux snapshot across all ABI, QuickJS version agrees, CA exact source confirmed, but 122 Cryptodome binary modules lack libpython DT_NEEDED while pinned Termux python-pycryptodomex recipe explicitly forces it. Exact original upstream package build/packaging inputs not confirmed. Source rebuild scripts prepared and syntax-checked, not executed.",
+    "NDK runtime LLVM exact base revisions and license notices preserved; 4 Android fork notices hash-identical; exact official two LLVM Git source links mapped but full tree fetch timed out. Apache LLVM exception and GPL §1 system/general build tools distinction noted. Review linked libc++_shared runtime source/patch completeness rather than demanding all compiler source arbitrarily.",
+    "137 Gradle releaseRuntimeClasspath components and 137 POMs resolved (98 artifacts, 69 embedded notices), no resolution errors. 134 POMs have license declarations, remaining 3 identified with primary Apache project evidence; 35 artifacts have no embedded notices; upstream attribution and actual relevant source/build inputs still require review. No complete source bundle claim.",
+    "Complete review of all collected 67/67 native source archive hashes, 13/15 pinned source trees, 289 extracted native notices plus final primary notices, dormant zipapp build recipe and Java runtime source/notice obligations must finish before SOURCE-COMPLETE/public release."
   ],
   "zipapp": {
     "version": "2026.12.12",
@@ -1046,6 +1046,509 @@
         "reason": "exact Git fetch timed out"
       }
     ],
+    "publicReleaseAllowed": false
+  },
+  "finalEvidence": {
+    "reviewedAt": "2026-12-25",
+    "caSource": {
+      "source": "https://github.com/mozilla-firefox/firefox/blob/FIREFOX_143_0_RELEASE/security/nss/lib/ckfw/builtins/certdata.txt",
+      "gitBlobSha1": "1b9af7cd9adc2e4e0a0b58653fb1c265a5535dcc",
+      "sha256": "0078e6bdd280fd89e1b883174387aae84b3eae2ee263416a5f8a14ee7f179ae9",
+      "size": 1436768,
+      "license": "MPL-2.0",
+      "localSource": "licenses/native-notices/mozilla-certdata-2025-09-09.txt"
+    },
+    "javaMetadata": {
+      "status": "metadata-and-source-audit-not-complete",
+      "run": 51780329061,
+      "components": 137,
+      "withPoms": 137,
+      "withPOMLicense": 134,
+      "withArtifacts": 98,
+      "embeddedNotices": 69,
+      "unresolved": [],
+      "artifactErrors": [],
+      "reviewComponents": [
+        {
+          "coordinate": "androidx.annotation:annotation-experimental:1.4.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.appcompat:appcompat-resources:1.4.2",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.appcompat:appcompat:1.4.2",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.arch.core:core-common:2.2.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.arch.core:core-runtime:2.2.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.autofill:autofill:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.concurrent:concurrent-futures-ktx:1.1.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.concurrent:concurrent-futures:1.1.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.cursoradapter:cursoradapter:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.customview:customview-poolingcontainer:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.customview:customview:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.drawerlayout:drawerlayout:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.fragment:fragment:1.3.6",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.interpolator:interpolator:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.loader:loader:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.resourceinspection:resourceinspection-annotation:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.startup:startup-runtime:1.1.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.tracing:tracing-ktx:1.2.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.tracing:tracing:1.2.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.vectordrawable:vectordrawable:1.1.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.versionedparcelable:versionedparcelable:1.1.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "androidx.viewpager:viewpager:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "com.google.guava:listenablefuture:1.0",
+          "review": [
+            "No license declaration in POM; review source/parent",
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": []
+        },
+        {
+          "coordinate": "commons-io:commons-io:2.5",
+          "review": [
+            "No license declaration in POM; review source/parent"
+          ],
+          "pomLicenses": []
+        },
+        {
+          "coordinate": "io.github.junkfood02.youtubedl-android:common:0.18.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "GPL-3.0 license",
+              "url": "https://www.gnu.org/licenses/gpl-3.0.en.html"
+            }
+          ]
+        },
+        {
+          "coordinate": "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "GPL-3.0 license",
+              "url": "https://www.gnu.org/licenses/gpl-3.0.en.html"
+            }
+          ]
+        },
+        {
+          "coordinate": "io.github.junkfood02.youtubedl-android:library:0.18.1",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "GPL-3.0 license",
+              "url": "https://www.gnu.org/licenses/gpl-3.0.en.html"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.apache.commons:commons-compress:1.12",
+          "review": [
+            "No license declaration in POM; review source/parent"
+          ],
+          "pomLicenses": []
+        },
+        {
+          "coordinate": "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "Apache-2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jetbrains:annotations:23.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache Software License, Version 2.0",
+              "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.jspecify:jspecify:1.0.0",
+          "review": [
+            "No embedded notice found; review upstream license/NOTICE"
+          ],
+          "pomLicenses": [
+            {
+              "name": "The Apache License, Version 2.0",
+              "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+            }
+          ]
+        }
+      ],
+      "reportSha256": "2aab5db9ef856c6c4ae7ebe3c02123a091ea49a17ddb6221762c0c0f3e4c4637",
+      "archiveSha256": "a22880261226cd4ca6036017a3c978e1de804f8f746dac2357e28abc7408fe03",
+      "archiveSize": 21309440,
+      "primarySupplementNotices": [
+        {
+          "path": "licenses/java-notices/commons-io-2.5-LICENSE.txt",
+          "sourceRepo": "apache/commons-io",
+          "sourceRef": "commons-io-2.5",
+          "gitBlobSha1": "6b0b1270ff0ca8f03867efcd09ba6ddb6392b1e1"
+        },
+        {
+          "path": "licenses/java-notices/commons-io-2.5-NOTICE.txt",
+          "sourceRepo": "apache/commons-io",
+          "sourceRef": "commons-io-2.5",
+          "gitBlobSha1": "18053bbe1a8e79d87fe357d053b55042d6699c06"
+        },
+        {
+          "path": "licenses/java-notices/commons-compress-1.12-LICENSE.txt",
+          "sourceRepo": "apache/commons-compress",
+          "sourceRef": "rel/1.12",
+          "gitBlobSha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "path": "licenses/java-notices/commons-compress-1.12-NOTICE.txt",
+          "sourceRepo": "apache/commons-compress",
+          "sourceRef": "rel/1.12",
+          "gitBlobSha1": "c54926ea1c57ed47ea37d3c865e1ae83e5e3005c"
+        },
+        {
+          "path": "licenses/java-notices/guava-ListenableFuture-v27.0.java",
+          "sourceRepo": "google/guava",
+          "sourceRef": "v27.0",
+          "gitBlobSha1": "33b56d6a1bcdd0cc32092eb42adc8253b221e911"
+        },
+        {
+          "path": "licenses/java-notices/guava-APACHE-2.0.txt",
+          "sourceRepo": "google/guava",
+          "sourceRef": "master (standard license text; v27.0 source header confirms Apache-2.0)",
+          "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        }
+      ],
+      "publicReleaseAllowed": false
+    },
+    "preciseBinaryEvidence": "licenses/native-build-evidence.json",
+    "pycryptodomexSourceArchiveSha256": "d3e12d349f62a8c3bd2e7056e2eea925abcfcdd9e2b07bff091bcc05837ac869",
+    "pycryptodomexArchiveVerifiedInRun": 51780329061,
+    "rebuildPlan": "licenses/FINAL-EVIDENCE-REVIEW.md",
+    "rebuildScriptsSyntaxChecked": true,
+    "rebuildExecuted": false,
     "publicReleaseAllowed": false
   }
 }
