@@ -172,9 +172,9 @@ internal fun clips(): List<ClipRecord> {
 @Composable
 internal fun Header(subtitle: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(52.dp))
+        Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(38.dp))
         Column {
-            Text("Клипс", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -245,7 +245,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
         if (consentVisible) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = agreed, onCheckedChange = { agreed = it; saveConsent(context, it) })
-                Text("Это мой ролик или у меня есть разрешение на сохранение видео и звука.",
+                Text("Видео и звук мои или разрешены к скачиванию.",
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -269,8 +269,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
             },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)
         ) { Text(if (submitting) "Добавляем…" else "Скачать видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        Text("Только разрешённые ролики. Исходные отметки сохраняются.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+
     }
 }
 
@@ -302,7 +301,7 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
     Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Header("Скачать ролик") }
+                Box(Modifier.weight(1f)) { Header("Скачать и поделиться") }
                 TextButton(onClick = close) { Text("Закрыть") }
             }
             if (waitingId == null) DownloadForm(shared, true, notifications) { waitingId = it }

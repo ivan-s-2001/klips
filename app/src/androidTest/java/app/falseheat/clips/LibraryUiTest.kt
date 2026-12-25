@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,7 +24,7 @@ class LibraryUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun galleryOpensAddSheetAndSettingsWithoutLeavingApp() {
-        compose.onNodeWithText("Мои видео").assertExists()
+        compose.onNodeWithText("Клипс").assertExists()
         compose.onNodeWithContentDescription("Добавить ссылку").performClick()
         compose.onNodeWithTag("link-input").assertExists()
         captureCandidateScreenshot("add-link.png")
@@ -51,10 +52,12 @@ class LibraryUiTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Тестовый ролик").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Тестовый ролик").assertExists()
             compose.onNodeWithText("0:01").assertExists()
-            captureCandidateScreenshot("gallery.png")
+            captureCandidateScreenshot("gallery-single.png")
+            compose.onNodeWithContentDescription("Поиск видео").performClick()
             compose.onNodeWithTag("video-search").performTextInput("несуществующий")
             compose.onNodeWithText("Ничего не найдено.").assertExists()
             compose.onNodeWithText("Очистить").performClick()
+            compose.onNodeWithContentDescription("Закрыть поиск").performClick()
             compose.onNodeWithTag("video-menu-$id").performClick()
             compose.onNodeWithText("Удалить").performClick()
             compose.onNodeWithText("Удалить видео?").assertExists()
@@ -69,6 +72,55 @@ class LibraryUiTest {
             cleanupTestMedia(context.contentResolver, uri)
             store.find(id)?.let { if (!it.state.terminal) store.cancel(id); store.forget(id) }
             source.delete()
+        }
+    }
+    private data class VisualFixture(val file: String, val title: String, val width: Int, val height: Int, val duration: Int)
+
+    @Test fun galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios() {
+        compose.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = ClipStore.get(context)
+        saveConsent(context, false)
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val fixtures = listOf(
+            VisualFixture("coffee", "Утренний кофе", 180, 320, 2),
+            VisualFixture("road", "Дорога домой", 320, 180, 3),
+            VisualFixture("lake", "У озера", 240, 240, 2),
+            VisualFixture("window", "Зимний вечер", 180, 320, 2),
+            VisualFixture("park", "Прогулка", 320, 180, 3),
+            VisualFixture("city", "Городские огни", 240, 240, 2),
+        )
+        val rows = mutableListOf<Pair<String, android.net.Uri>>()
+        try {
+            fixtures.forEachIndexed { index, fixture ->
+                val source = File.createTempFile("klips-visual-", ".mp4", context.cacheDir)
+                try {
+                    assets.open("gallery/${fixture.file}.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+                    assertTrue(hasVideoAndAudio(source))
+                    // Synthetic fixture rows never enter WorkManager or a network extractor.
+                    val link = (parseSharedClip("https://youtu.be/fixture" + index.toString().padStart(4, '0')) as LinkResult.Accepted).link
+                    val id = store.create(link, Quality.AUTO)
+                    val reservation = ClipGallery.reserve(context.contentResolver, "Klips-visual-${fixture.file}.mp4")
+                    rows += id to reservation.uri
+                    assertTrue(store.activate(id))
+                    assertTrue(store.publishing(id, reservation.uri.toString(), reservation.displayName, false,
+                        fixture.title, fixture.duration, fixture.width, fixture.height))
+                    runBlocking { ClipGallery.copy(context.contentResolver, reservation.uri, source) }
+                    assertTrue(store.commit(id, reservation.uri.toString()) { ClipGallery.publish(context.contentResolver, reservation.uri) })
+                } finally { source.delete() }
+            }
+            // Only thumbnails with a real Bitmap are tagged, never the placeholder play icon.
+            compose.waitUntil(25_000) {
+                rows.count { (id, _) -> compose.onAllNodesWithTag("thumbnail-$id", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty() } >= 4
+            }
+            assertEquals(6, store.all().count { row -> rows.any { it.first == row.id } && row.state == ClipState.DONE })
+            captureCandidateScreenshot("gallery.png")
+        } finally {
+            rows.forEach { (id, uri) ->
+                cleanupTestMedia(context.contentResolver, uri)
+                store.find(id)?.let { if (!it.state.terminal) store.cancel(id); store.forget(id) }
+            }
         }
     }
 }

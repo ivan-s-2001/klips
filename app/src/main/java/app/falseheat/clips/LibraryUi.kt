@@ -3,6 +3,7 @@ package app.falseheat.clips
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.LruCache
@@ -35,6 +36,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -58,6 +60,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -68,10 +71,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -95,17 +101,61 @@ internal fun LibraryHome(notifications: () -> Unit) {
     var pageName by rememberSaveable { mutableStateOf(LibraryPage.VIDEOS.name) }
     val page = LibraryPage.valueOf(pageName)
     var adding by rememberSaveable { mutableStateOf(false) }
+    val savedCount = records.count { it.state == ClipState.DONE }
+    val preferences = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var sortName by rememberSaveable { mutableStateOf(preferences.getString("video_sort", VideoSort.NEWEST.name) ?: VideoSort.NEWEST.name) }
+    val sort = runCatching { VideoSort.valueOf(sortName) }.getOrDefault(VideoSort.NEWEST)
+    var sorting by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val searchFocus = remember { FocusRequester() }
+    fun closeSearch() { focus.clearFocus(); searchOpen = false; query = "" }
     androidx.activity.compose.BackHandler(enabled = page != LibraryPage.VIDEOS && !adding) { pageName = LibraryPage.VIDEOS.name }
+    androidx.activity.compose.BackHandler(enabled = page == LibraryPage.VIDEOS && searchOpen && !adding) { closeSearch() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(42.dp))
-                Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                    Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(page.label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(34.dp))
+                    Text(if (page == LibraryPage.VIDEOS) "Клипс" else page.label,
+                        modifier = Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (page == LibraryPage.VIDEOS && savedCount > 0) {
+                        IconButton(onClick = { if (searchOpen) closeSearch() else searchOpen = true }) {
+                            Icon(painterResource(if (searchOpen) R.drawable.ic_close else R.drawable.ic_search),
+                                contentDescription = if (searchOpen) "Закрыть поиск" else "Поиск видео")
+                        }
+                        Box {
+                            IconButton(onClick = { sorting = true }) {
+                                Icon(painterResource(R.drawable.ic_sort), contentDescription = "Сортировка видео")
+                            }
+                            DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                                VideoSort.entries.forEach { option ->
+                                    DropdownMenuItem(text = {
+                                        Text(option.label, fontWeight = if (option == sort) FontWeight.Bold else FontWeight.Normal)
+                                    }, onClick = {
+                                        sortName = option.name
+                                        preferences.edit().putString("video_sort", sortName).apply()
+                                        sorting = false
+                                    })
+                                }
+                            }
+                        }
+                    }
                 }
-                if (page == LibraryPage.VIDEOS) TextButton(onClick = { openGallery(context, records.firstOrNull { it.state == ClipState.DONE }?.uri) }) { Text("Галерея") }
+                if (page == LibraryPage.VIDEOS && searchOpen && savedCount > 0) {
+                    TextField(value = query, onValueChange = { query = it.take(100) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).focusRequester(searchFocus).testTag("video-search"),
+                        placeholder = { Text("Название или источник") }, singleLine = true,
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                        trailingIcon = if (query.isNotBlank()) ({ TextButton(onClick = { query = "" }) { Text("Очистить") } }) else null,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent))
+                    LaunchedEffect(Unit) { searchFocus.requestFocus() }
+                }
             }
         },
         bottomBar = {
@@ -126,7 +176,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             when (page) {
-                LibraryPage.VIDEOS -> VideoLibrary(records, updater, onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
+                LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
                 LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
                 LibraryPage.SETTINGS -> SettingsPage(updater)
             }
@@ -149,13 +199,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, onAdd: () -> Unit, showQueue: () -> Unit) {
-    val context = LocalContext.current
-    var query by rememberSaveable { mutableStateOf("") }
-    val pref = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
-    var sortName by rememberSaveable { mutableStateOf(pref.getString("video_sort", VideoSort.NEWEST.name) ?: VideoSort.NEWEST.name) }
-    val sort = runCatching { VideoSort.valueOf(sortName) }.getOrDefault(VideoSort.NEWEST)
-    var sorting by remember { mutableStateOf(false) }
+private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort, onAdd: () -> Unit, showQueue: () -> Unit) {
     val visible = remember(records, query, sort) { libraryVideos(records, query, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
     val active = records.count { !it.state.terminal }
@@ -166,35 +210,9 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, o
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 16.dp
     ) {
-        item(span = StaggeredGridItemSpan.FullLine) {
+        if (updater.candidate != null || updater.message != null || active > 0) item(span = StaggeredGridItemSpan.FullLine) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (updater.candidate != null || updater.message != null) UpdateCard(updater)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Мои видео", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("Сохранено: $savedCount", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Box {
-                        TextButton(onClick = { sorting = true }) { Text(sort.label) }
-                        DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
-                            VideoSort.entries.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.label) }, onClick = {
-                                    sortName = option.name; pref.edit().putString("video_sort", sortName).apply(); sorting = false
-                                })
-                            }
-                        }
-                    }
-                }
-                if (savedCount > 0) TextField(
-                    value = query, onValueChange = { query = it.take(100) },
-                    modifier = Modifier.fillMaxWidth().testTag("video-search"), label = { Text("Поиск видео") }, singleLine = true,
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                    trailingIcon = if (query.isNotBlank()) ({ TextButton(onClick = { query = "" }) { Text("Очистить") } }) else null,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent)
-                )
                 if (active > 0) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = showQueue)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +261,18 @@ private object GalleryPreviews {
         val resolver = context.contentResolver
         val exists = runCatching { resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.moveToFirst() } == true }.getOrDefault(false)
         if (!exists) { cache.remove(address); return Preview(false, null) }
-        val bitmap = cache.get(address) ?: runCatching { resolver.loadThumbnail(uri, Size(320, 420), null) }.getOrNull()?.also { cache.put(address, it) }
+        val bitmap = cache.get(address) ?: (runCatching { resolver.loadThumbnail(uri, Size(320, 420), null) }.getOrNull()
+            ?: runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?.coerceAtLeast(1) ?: 320
+                    val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?.coerceAtLeast(1) ?: 420
+                    val scale = minOf(320f / w, 420f / h, 1f)
+                    retriever.getScaledFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                } finally { retriever.release() }
+            }.getOrNull())?.also { cache.put(address, it) }
         return Preview(true, bitmap)
     }
 }
@@ -264,30 +293,32 @@ private fun VideoTile(record: ClipRecord) {
         Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(record.aspectRatio).clip(RoundedCornerShape(20.dp)).clickable(enabled = exists, onClick = open)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = record.displayTitle,
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    modifier = Modifier.fillMaxSize().testTag("thumbnail-${record.id}"), contentScale = ContentScale.Crop)
                 else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
                 }
             }
-            Surface(color = Color.Black.copy(alpha = .58f), shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)) {
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.testTag("video-menu-${record.id}")) {
-                        Icon(painterResource(R.drawable.ic_more), contentDescription = "Действия с видео", tint = Color.White)
+            Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("video-menu-${record.id}")) {
+                    Surface(color = Color.Black.copy(alpha = .45f), shape = CircleShape, modifier = Modifier.size(28.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_more), contentDescription = "Действия с видео",
+                                tint = Color.White, modifier = Modifier.size(17.dp))
+                        }
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
-                        DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
-                            onClick = { menu = false; record.uri?.let { ClipGallery.share(context, Uri.parse(it)) } })
-                        DropdownMenuItem(text = { Text("Удалить", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
-                    }
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
+                    DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
+                        onClick = { menu = false; record.uri?.let { ClipGallery.share(context, Uri.parse(it)) } })
+                    DropdownMenuItem(text = { Text("Удалить", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
             record.durationLabel?.let { duration ->
-                Surface(color = Color.Black.copy(alpha = .72f), shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
-                    Text(duration, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White,
-                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Surface(color = Color.Black.copy(alpha = .65f), shape = RoundedCornerShape(7.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
+                    Text(duration, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color.White,
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -317,7 +348,6 @@ private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
     val failed = records.filter { it.state in setOf(ClipState.FAILED, ClipState.CANCELED) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Загрузки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         if (active.isEmpty()) item {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,7 +369,6 @@ private fun SettingsPage(updater: UpdateController) {
     val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
     var agreed by remember { mutableStateOf(hasConsent(context)) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Оформление", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
