@@ -43,7 +43,10 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
+          script: |
+            ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
+            mkdir -p "$RUNNER_TEMP/klips-screenshots"
+            for name in gallery.png add-link.png share-target.png; do adb exec-out run-as app.falseheat.clips.debug cat "files/$name" > "$RUNNER_TEMP/klips-screenshots/$name" || rm -f "$RUNNER_TEMP/klips-screenshots/$name"; done
       - name: Отчёт тестирования
         if: always()
         run: |
@@ -67,3 +70,6 @@ jobs:
           fi
           [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$apk" "$RUNNER_TEMP/klips-candidate/SHA256SUMS" licenses/native-sources.json THIRD_PARTY.md
+          for image in "$RUNNER_TEMP"/klips-screenshots/*.png; do
+            if [[ -s "$image" ]]; then gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$image"; fi
+          done

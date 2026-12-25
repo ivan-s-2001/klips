@@ -21,9 +21,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RunWith(AndroidJUnit4::class)
 class EngineRuntimeTest {
     @Test fun pinnedRuntimeDownloadsSyntheticOwnVideoWithAudio() = runBlocking {
+        downloadFixture(false)
+    }
+
+    @Test fun pinnedRuntimeMergesSeparateSyntheticVideoAndAudio() = runBlocking {
+        downloadFixture(true)
+    }
+
+    private suspend fun downloadFixture(dash: Boolean) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(BuildConfig.ENGINE_VERSION, ClipEngine.runtimeVersion(context))
-        val fixture = InstrumentationRegistry.getInstrumentation().context.assets.open("test-tone.mp4").use { it.readBytes() }
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val files = if (dash) assets.list("dash")!!.associate { name ->
+            "/dash/$name" to assets.open("dash/$name").use { it.readBytes() }
+        } else mapOf("/fixture.mp4" to assets.open("test-tone.mp4").use { it.readBytes() })
         val server = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val closed = AtomicBoolean(false)
         val thread = Thread {
@@ -34,8 +45,15 @@ class EngineRuntimeTest {
                         val first = reader.readLine().orEmpty()
                         while (reader.readLine()?.isNotEmpty() == true) { /* request headers */ }
                         val out = socket.getOutputStream()
-                        out.write("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: ${fixture.size}\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
-                        if (!first.startsWith("HEAD ")) out.write(fixture)
+                        val path = first.split(" ").getOrNull(1)?.substringBefore("?")
+                        val fixture = path?.let { files[it] }
+                        if (fixture == null) {
+                            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                        } else {
+                            val mime = if (path?.endsWith(".mpd") == true) "application/dash+xml" else "video/mp4"
+                            out.write("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Length: ${fixture.size}\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                            if (!first.startsWith("HEAD ")) out.write(fixture)
+                        }
                         out.flush()
                     }
                 } catch (_: Exception) { if (closed.get()) break }
@@ -44,7 +62,8 @@ class EngineRuntimeTest {
         val directory = File(context.cacheDir, "android-engine-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             // This local HTTP address exists in instrumented tests only, never production link validation.
-            val req = YoutubeDLRequest("http://127.0.0.1:${server.localPort}/fixture.mp4")
+            val path = if (dash) "/dash/clip.mpd" else "/fixture.mp4"
+            val req = YoutubeDLRequest("http://127.0.0.1:${server.localPort}$path")
             formatOptions(Quality.AUTO).forEach { (key, value) ->
                 if (value == null) req.addOption(key) else req.addOption(key, value)
             }
@@ -52,6 +71,7 @@ class EngineRuntimeTest {
             withContext(Dispatchers.IO) {
                 val response = YoutubeDL.getInstance().execute(req, UUID.randomUUID().toString(), redirectErrorStream = false, callback = null)
                 assertEquals(0, response.exitCode)
+                if (dash) assertTrue(response.out, response.out.contains("[Merger]"))
             }
             assertTrue(hasVideoAndAudio(File(directory, "video.mp4")))
         } finally {

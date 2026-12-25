@@ -1,6 +1,8 @@
 package app.falseheat.clips
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +26,7 @@ class LibraryUiTest {
         compose.onNodeWithText("Мои видео").assertExists()
         compose.onNodeWithContentDescription("Добавить ссылку").performClick()
         compose.onNodeWithTag("link-input").assertExists()
+        captureCandidateScreenshot("add-link.png")
     }
 
     @Test fun galleryShowsActualFixtureWithSearchAndProtectedDelete() {
@@ -47,6 +50,7 @@ class LibraryUiTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Тестовый ролик").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Тестовый ролик").assertExists()
             compose.onNodeWithText("0:01").assertExists()
+            captureCandidateScreenshot("gallery.png")
             compose.onNodeWithTag("video-search").performTextInput("несуществующий")
             compose.onNodeWithText("Ничего не найдено.").assertExists()
             compose.onNodeWithText("Очистить").performClick()
@@ -65,5 +69,22 @@ class LibraryUiTest {
             store.find(id)?.let { if (!it.state.terminal) store.cancel(id); store.forget(id) }
             source.delete()
         }
+    }
+}
+
+/** Private CI only. No user photos, names or remote content: these are synthetic fixtures. */
+internal fun captureCandidateScreenshot(name: String) {
+    val instr = InstrumentationRegistry.getInstrumentation()
+    instr.waitForIdleSync()
+    Thread.sleep(800)
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    try {
+        val bitmap = instr.uiAutomation.takeScreenshot() ?: return
+        File(context.filesDir, name).outputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+    } catch (e: Exception) {
+        Log.w("KlipsCandidate", "Screenshot not available: $name", e)
     }
 }

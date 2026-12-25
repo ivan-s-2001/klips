@@ -80,6 +80,7 @@ class GalleryTest {
                 assertEquals("https://www.youtube.com/watch?v=abcdefghijk", result.link.url)
                 assertFalse(activity.isFinishing)
             }
+            captureCandidateScreenshot("share-target.png")
         }
     }
 
