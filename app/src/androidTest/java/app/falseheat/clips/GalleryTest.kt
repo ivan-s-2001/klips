@@ -116,7 +116,7 @@ class GalleryTest {
 
     @Test fun shareBackReturnsToIndependentSourceApp() {
         assertFalse("The ordinary fallback suite must not grant notifications", downloadNotificationsAvailable(context))
-        saveConsent(context, true) // consent exists but notifications are denied in background mode: must show fallback
+        saveConsent(context, true) // consent exists but notifications are denied in background mode
         IncomingSharePrefs.set(context, IncomingShareMode.BACKGROUND)
         val action = "app.falseheat.clips.receiver.BACK.${UUID.randomUUID()}"
         val returned = CountDownLatch(1)
@@ -130,21 +130,50 @@ class GalleryTest {
             val caller = Intent().setComponent(ComponentName("app.falseheat.clips.receiver", "app.falseheat.clips.receiver.SendLinkActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("responseAction", action).putExtra("targetPackage", context.packageName)
+                .putExtra("holdOnReturn", true)
             context.startActivity(caller)
             val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+            fun shell(command: String): String =
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).use { it.readBytes().toString(Charsets.UTF_8) }
+            fun topAndTask(): String = shell("dumpsys activity activities").lineSequence().filter {
+                it.contains("topResumedActivity") || it.contains("mResumedActivity") ||
+                    it.contains("ShareActivity") || it.contains("SendLinkActivity") || it.contains("Task{")
+            }.take(40).joinToString(" | ")
+            fun focus(): String = shell("dumpsys window").lineSequence().filter {
+                it.contains("mCurrentFocus") || it.contains("mFocusedApp")
+            }.joinToString(" | ")
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
             var foreground = false
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                val root = ui.rootInActiveWindow
-                if (root?.packageName?.toString() == context.packageName) {
-                    foreground = true
-                    break
+                val activities = shell("dumpsys activity activities")
+                val resumed = activities.lineSequence().any {
+                    (it.contains("topResumedActivity") || it.contains("mResumedActivity")) &&
+                        it.contains(context.packageName) && it.contains("ShareActivity")
                 }
+                if (resumed && focus().contains("ShareActivity")) { foreground = true; break }
                 android.os.SystemClock.sleep(150)
             }
-            assertTrue("Source must launch Klips in foreground", foreground)
-            assertTrue(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-            assertTrue("Back returns to independent source Activity", returned.await(10, TimeUnit.SECONDS))
+            android.util.Log.e("KlipsSourceBackTest","BEFORE_BACK topTask=${topAndTask()} focus=${focus()}")
+            assertTrue("Source must launch actual resumed focused Klips ShareActivity", foreground)
+            // Physical Android BACK key, not accessibility global action on a potentially stale root.
+            shell("input keyevent KEYCODE_BACK")
+            val sourceReturned = returned.await(12, TimeUnit.SECONDS)
+            android.util.Log.e("KlipsSourceBackTest","AFTER_BACK returned=$sourceReturned topTask=${topAndTask()} focus=${focus()}")
+            assertTrue("Back returns to independent source Activity", sourceReturned)
+            val focusDeadline=android.os.SystemClock.elapsedRealtime()+5_000
+            var restored=false
+            while(android.os.SystemClock.elapsedRealtime()<focusDeadline) {
+                val after=shell("dumpsys activity activities").lineSequence().filter {
+                    it.contains("topResumedActivity") || it.contains("mResumedActivity")
+                }.joinToString(" ")
+                if(after.contains("app.falseheat.clips.receiver") && after.contains("SendLinkActivity") &&
+                    focus().contains("SendLinkActivity")) { restored=true;break }
+                android.os.SystemClock.sleep(100)
+            }
+            android.util.Log.e("KlipsSourceBackTest","SOURCE_FOCUS_VERIFIED=$restored topTask=${topAndTask()} focus=${focus()}")
+            assertTrue("Independent source must actually be resumed and focused",restored)
+            // Close only our held synthetic source Activity after verification.
+            shell("input keyevent KEYCODE_BACK")
         } finally {
             context.unregisterReceiver(response)
             saveConsent(context, false)

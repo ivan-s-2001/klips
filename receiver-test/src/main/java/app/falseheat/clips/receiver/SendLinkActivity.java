@@ -10,6 +10,7 @@ import android.widget.TextView;
 public final class SendLinkActivity extends Activity {
     private boolean sent;
     private boolean paused;
+    private boolean reported;
     private String targetPackage;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -28,12 +29,13 @@ public final class SendLinkActivity extends Activity {
                 .setComponent(new ComponentName(targetPackage, "app.falseheat.clips.ShareDispatchActivity"))
                 .putExtra(Intent.EXTRA_TEXT, "https://www.instagram.com/share/ExampleToken9");
             startActivity(share); // no NEW_TASK: recipient is placed in this source task
-        } else if (paused) {
+        } else if (paused && !reported) {
+            reported = true;
             String action = getIntent().getStringExtra("responseAction");
             if (action != null && action.startsWith("app.falseheat.clips.receiver.BACK.")) {
                 sendBroadcast(new Intent(action).setPackage(targetPackage));
             }
-            finish();
+            if (!getIntent().getBooleanExtra("holdOnReturn", false)) finish();
         }
     }
     @Override protected void onPause() {

@@ -16,7 +16,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class PlayerNavigationTest {
-    @Test fun physicalHorizontalSwipeUsesFilteredOrderAndRecreationKeepsClip() {
+    @Test fun physicalVerticalSwipeUsesFilteredOrderAndRecreationKeepsClip() {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val instr=InstrumentationRegistry.getInstrumentation()
         val store=ClipStore.get(ctx)
@@ -57,16 +57,34 @@ class PlayerNavigationTest {
                 SystemClock.sleep(1200)
                 val bounds=requireNotNull(instr.uiAutomation.takeScreenshot())
                 val w=bounds.width;val h=bounds.height;bounds.recycle()
-                fun swipe(left:Boolean) {
-                    val x1=if(left) (w*.82).toInt() else (w*.18).toInt()
-                    val x2=if(left) (w*.18).toInt() else (w*.82).toInt()
-                    val y=(h*.46).toInt()
-                    ParcelFileDescriptor.AutoCloseInputStream(instr.uiAutomation.executeShellCommand("input swipe $x1 $y $x2 $y 250")).use { it.readBytes() }
+                fun waitPlaying(expected:Boolean) {
+                    var actual = !expected
+                    val deadline=SystemClock.elapsedRealtime()+12_000
+                    while(SystemClock.elapsedRealtime()<deadline) {
+                        scenario.onActivity { actual=it.activeVideoView?.isPlaying == true }
+                        if(actual==expected)return
+                        SystemClock.sleep(100)
+                    }
+                    assertEquals(expected,actual)
                 }
-                swipe(true);waitId(second)
-                scenario.recreate();waitId(second)
-                SystemClock.sleep(1200)
-                swipe(false);waitId(first)
+                fun shell(command:String) {
+                    ParcelFileDescriptor.AutoCloseInputStream(instr.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+                }
+                fun swipe(up:Boolean) {
+                    val y1=if(up) (h*.76).toInt() else (h*.24).toInt()
+                    val y2=if(up) (h*.24).toInt() else (h*.76).toInt()
+                    val x=(w*.45).toInt()
+                    shell("input swipe $x $y1 $x $y2 300")
+                }
+                waitPlaying(true) // actual local looping video
+                shell("input tap ${w/2} ${h/2}");waitPlaying(false)
+                shell("input tap ${w/2} ${h/2}");waitPlaying(true)
+                var previous: android.widget.VideoView?=null
+                scenario.onActivity { previous=it.activeVideoView }
+                swipe(true);waitId(second);waitPlaying(true)
+                assertFalse("Previous player must be stopped; no audio overlap",previous?.isPlaying==true)
+                scenario.recreate();waitId(second);waitPlaying(true)
+                swipe(false);waitId(first);waitPlaying(true)
             }
         } finally {
             rows.forEach { (id,uri) -> cleanupTestMedia(ctx.contentResolver,uri);store.find(id)?.let{if(!it.state.terminal)store.cancel(id);store.forget(id)} }

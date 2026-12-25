@@ -338,8 +338,8 @@ private fun EmptyLibrary(onAdd: () -> Unit) {
     }
 }
 
-private data class Preview(val exists: Boolean, val bitmap: Bitmap?)
-private object GalleryPreviews {
+internal data class Preview(val exists: Boolean, val bitmap: Bitmap?)
+internal object GalleryPreviews {
     private val cache = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
