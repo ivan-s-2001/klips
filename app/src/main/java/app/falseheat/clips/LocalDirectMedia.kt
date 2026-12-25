@@ -24,26 +24,33 @@ private fun publicAddress(address:InetAddress):Boolean {
     if(b.size==4){
         if(b[0]==0||b[0]>=224||b[0]==127||b[0]==100&&b[1] in 64..127||b[0]==198&&b[1] in 18..19)return false
         if(b[0]==192&&b[1]==0&&b[2] in setOf(0,2)||b[0]==198&&b[1]==51&&b[2]==100||b[0]==203&&b[1]==0&&b[2]==113)return false
-    }else if(b.size==16&&(b[0] and 0xfe)==0xfc)return false
+    }else if(b.size==16){
+        if((b[0] and 0xfe)==0xfc)return false
+        if(b.take(10).all{it==0}&&b[10]==255&&b[11]==255)return publicAddress(InetAddress.getByAddress(address.address.copyOfRange(12,16)))
+    }
     return true
 }
 
-internal object PlatformMediaBytes:LocalMediaBytes {
+internal class BoundedMediaFetcher(
+    private val allowAddress:(ClipPlatform,String)->URI?,
+    private val publicDestination:(URI)->Boolean,
+    private val connectionFactory:(URI)->HttpURLConnection
+):LocalMediaBytes {
     private val active=ConcurrentHashMap<String,HttpURLConnection>()
     fun stop(id:String){active.remove(id)?.disconnect()}
 
     override fun fetch(platform:ClipPlatform,address:URI,target:File,limit:Long,id:String,progress:(Int)->Unit):Long {
         require(limit in 1..LOCAL_MEDIA_LIMIT)
         require(runCatching{java.util.UUID.fromString(id).toString()==id}.getOrDefault(false))
-        var next=directMediaAddress(platform,address.toString())?:throw LocalFetchFailure(ClipError.BLOCKED)
+        var next=allowAddress(platform,address.toString())?:throw LocalFetchFailure(ClipError.BLOCKED)
         val seen=mutableSetOf<URI>()
         try {
             repeat(5) {
                 if(Thread.currentThread().isInterrupted)throw InterruptedException()
                 if(!seen.add(next))throw LocalFetchFailure(ClipError.UNAVAILABLE)
-                val addresses=try{InetAddress.getAllByName(next.host)}catch(_:IOException){throw LocalFetchFailure(ClipError.NETWORK)}
-                if(addresses.isEmpty()||addresses.any{!publicAddress(it)})throw LocalFetchFailure(ClipError.BLOCKED)
-                val connection=next.toURL().openConnection() as HttpURLConnection
+                val permitted=try{publicDestination(next)}catch(_:IOException){throw LocalFetchFailure(ClipError.NETWORK)}
+                if(!permitted)throw LocalFetchFailure(ClipError.BLOCKED)
+                val connection=connectionFactory(next)
                 connection.instanceFollowRedirects=false
                 connection.requestMethod="GET"
                 connection.connectTimeout=12000
@@ -58,7 +65,7 @@ internal object PlatformMediaBytes:LocalMediaBytes {
                             ?:throw LocalFetchFailure(ClipError.UNAVAILABLE)
                         val resolved=runCatching{next.resolve(URI(location))}.getOrNull()
                             ?:throw LocalFetchFailure(ClipError.UNAVAILABLE)
-                        next=directMediaAddress(platform,resolved.toString())?:throw LocalFetchFailure(ClipError.BLOCKED)
+                        next=allowAddress(platform,resolved.toString())?:throw LocalFetchFailure(ClipError.BLOCKED)
                     }else{
                         when(status){
                             200->Unit
@@ -71,18 +78,20 @@ internal object PlatformMediaBytes:LocalMediaBytes {
                         val encoding=connection.getHeaderField("Content-Encoding").orEmpty()
                         if(encoding.isNotBlank()&&!encoding.equals("identity",true))throw LocalFetchFailure(ClipError.UNSUPPORTED)
                         val type=connection.contentType.orEmpty().lowercase(java.util.Locale.ROOT)
-                        if(type.startsWith("text/")||type.contains("json")||type.contains("xml"))throw LocalFetchFailure(ClipError.UNAVAILABLE)
+                        if(type.startsWith("text/")||type.contains("json")||type.contains("xml")||type.contains("mpegurl"))throw LocalFetchFailure(ClipError.UNAVAILABLE)
                         val length=connection.contentLengthLong
                         if(length>limit)throw LocalFetchFailure(ClipError.SIZE_LIMIT)
                         var total=0L
-                        connection.inputStream.use{input->target.outputStream().buffered().use{output->
+                        connection.inputStream.use{input->
+                            val local=try{target.outputStream().buffered()}catch(_:IOException){throw LocalFetchFailure(ClipError.STORAGE)}
+                            local.use{output->
                             val buffer=ByteArray(64*1024)
                             while(true){
                                 if(Thread.currentThread().isInterrupted||active[id]!==connection)throw InterruptedException()
                                 val size=input.read(buffer);if(size<0)break;if(size==0)continue
                                 total+=size
                                 if(total>limit)throw LocalFetchFailure(ClipError.SIZE_LIMIT)
-                                output.write(buffer,0,size)
+                                try{output.write(buffer,0,size)}catch(_:IOException){throw LocalFetchFailure(ClipError.STORAGE)}
                                 if(length>0)progress((total*100/length).coerceIn(0,100).toInt())
                             }
                         }}
@@ -99,6 +108,20 @@ internal object PlatformMediaBytes:LocalMediaBytes {
             throw LocalFetchFailure(ClipError.UNAVAILABLE)
         }catch(e:Exception){target.delete();throw e}
     }
+}
+
+/** Production always uses the fixed provider policy and system trust.
+ * Test fixtures supply independent dependencies to BoundedMediaFetcher; no
+ * debug endpoint, trust root or loopback exception is shipped here. */
+internal object PlatformMediaBytes:LocalMediaBytes {
+    private val fetcher=BoundedMediaFetcher(
+        allowAddress=::directMediaAddress,
+        publicDestination={uri->InetAddress.getAllByName(uri.host).let{addresses->addresses.isNotEmpty()&&addresses.all(::publicAddress)}},
+        connectionFactory={uri->uri.toURL().openConnection() as HttpURLConnection}
+    )
+    override fun fetch(platform:ClipPlatform,address:URI,target:File,limit:Long,id:String,progress:(Int)->Unit):Long =
+        fetcher.fetch(platform,address,target,limit,id,progress)
+    fun stop(id:String)=fetcher.stop(id)
 }
 
 /** Operates only on controlled local cache files. The network boundary and

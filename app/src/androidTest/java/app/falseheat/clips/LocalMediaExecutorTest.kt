@@ -3,7 +3,12 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,4 +76,48 @@ class LocalMediaExecutorTest {
             assertTrue(dir.list().orEmpty().isEmpty())
         }finally{dir.deleteRecursively()}
     }
+    /** Actual TLS stream with a disposable CI certificate and own fixture.
+     * Test-only destination policy, no production override or public video. */
+    @Test fun actualOwnTlsBytesRedirectSizeAndCancellation()=runBlocking{
+        assertTrue(BuildConfig.DEBUG)
+        val cert=assets.open("cobalt-test.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it)}
+        val ks=KeyStore.getInstance(KeyStore.getDefaultType()).apply{load(null,null);setCertificateEntry("fixture",cert)}
+        val tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply{init(ks)}
+        val ssl=SSLContext.getInstance("TLS").apply{init(null,tm.trustManagers,null)}
+        val touched=java.util.Collections.synchronizedList(mutableListOf<String>())
+        val fetcher=BoundedMediaFetcher(
+            allowAddress={_,raw->runCatching{URI(raw)}.getOrNull()?.takeIf{it.scheme=="https"&&it.host=="10.0.2.2"&&it.port==19276&&it.rawUserInfo==null}},
+            publicDestination={uri->uri.host=="10.0.2.2"&&uri.port==19276},
+            connectionFactory={uri->
+                require(uri.host=="10.0.2.2"&&uri.port==19276)
+                touched+=uri.toString()
+                (uri.toURL().openConnection() as HttpsURLConnection).apply{sslSocketFactory=ssl.socketFactory}
+            }
+        )
+        val dir=File(context.cacheDir,"local-tls-test-${UUID.randomUUID()}").apply{mkdirs()}
+        fun url(path:String)=URI("https://10.0.2.2:19276/$path")
+        try{
+            val target=File(dir,"normal.mp4")
+            val marks=mutableListOf<Int>()
+            withContext(Dispatchers.IO){fetcher.fetch(ClipPlatform.YOUTUBE,url("direct-redirect"),target,LOCAL_MEDIA_LIMIT,UUID.randomUUID().toString()){marks+=it}}
+            assertTrue(hasVideoAndAudio(target));assertTrue(marks.isNotEmpty())
+            assertEquals(2,touched.size);assertTrue(touched.last().contains("/tunnel?fixture=normal"))
+            val invalid=File(dir,"invalid.mp4")
+            try{
+                withContext(Dispatchers.IO){fetcher.fetch(ClipPlatform.YOUTUBE,url("direct-cross"),invalid,LOCAL_MEDIA_LIMIT,UUID.randomUUID().toString()){}}
+                fail("Cross-origin redirect must not be fetched")
+            }catch(e:LocalFetchFailure){assertEquals(ClipError.BLOCKED,e.reason)}
+            assertFalse(invalid.exists());assertEquals(3,touched.size)
+            try{
+                withContext(Dispatchers.IO){fetcher.fetch(ClipPlatform.YOUTUBE,url("tunnel?fixture=normal"),invalid,100,UUID.randomUUID().toString()){}}
+                fail("Oversize content must be refused")
+            }catch(e:LocalFetchFailure){assertEquals(ClipError.SIZE_LIMIT,e.reason)}
+            assertFalse(invalid.exists())
+            val active=CompletableDeferred<Unit>();val id=UUID.randomUUID().toString()
+            val task=async(Dispatchers.IO){runInterruptible{fetcher.fetch(ClipPlatform.YOUTUBE,url("tunnel?fixture=slow"),invalid,LOCAL_MEDIA_LIMIT,id){active.complete(Unit)}}}
+            try{withTimeout(20_000){active.await()};task.cancel();fetcher.stop(id);task.join();assertFalse(invalid.exists())}
+            finally{task.cancel();fetcher.stop(id);task.join()}
+        }finally{dir.deleteRecursively()}
+    }
+
 }
