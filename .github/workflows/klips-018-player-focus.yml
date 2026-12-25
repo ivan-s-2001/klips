@@ -1,4 +1,4 @@
-name: "Клипс 0.1.8 — реальное управление Reels на трех экранах"
+name: "Клипс 0.1.8 — доступная и физическая перемотка Reels"
 on:
   push:
     branches: [test/klips-0.1.8-player-focus]

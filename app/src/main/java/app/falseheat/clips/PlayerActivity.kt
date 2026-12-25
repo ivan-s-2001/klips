@@ -46,6 +46,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
@@ -417,7 +423,24 @@ class PlayerActivity : ComponentActivity() {
                         },
                         enabled=settled && durationMs>0 && !playbackError,
                         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("reel-scrubber")
-                            .semantics { contentDescription="Перемотка видео" },
+                            .clearAndSetSemantics {
+                                // One actionable accessibility node: don't put the label
+                                // on a separate wrapper from Slider's inner progress node.
+                                contentDescription="Перемотка видео"
+                                stateDescription="${timeLabel(displayTime)} из ${timeLabel(durationMs)}"
+                                progressBarRangeInfo=ProgressBarRangeInfo(fraction,0f..1f,0)
+                                if(settled && durationMs>0 && !playbackError) setProgress { requested ->
+                                    if(!requested.isFinite()) false
+                                    else {
+                                        val target=seekToFraction(requested.coerceIn(0f,1f))
+                                        if(target==null)false else {
+                                            scrubFraction=null
+                                            positionMs=target
+                                            true
+                                        }
+                                    }
+                                } else disabled()
+                            },
                         colors=SliderDefaults.colors(thumbColor=Color.White,activeTrackColor=Color.White,
                             inactiveTrackColor=Color.White.copy(alpha=.28f),disabledThumbColor=Color.White.copy(alpha=.45f),
                             disabledActiveTrackColor=Color.White.copy(alpha=.45f),disabledInactiveTrackColor=Color.White.copy(alpha=.18f)))
