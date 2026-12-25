@@ -29,6 +29,7 @@ class AlbumUiTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
 
     @Test fun sourceCollectionsCustomAlbumAndProtectedDeletionKeepFiles() {
+        completeWelcomeIfNeeded(compose)
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val store=ClipStore.get(ctx)
         val mode=InstrumentationRegistry.getArguments().getString("designMode","default")

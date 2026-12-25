@@ -1,0 +1,60 @@
+package app.falseheat.clips
+import android.content.Context
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+private const val MARK="klips-016-to-017"
+private fun migrationContext():Context=ApplicationProvider.getApplicationContext<Context>().also{assertEquals("app.falseheat.clips.x86audit",it.packageName)}
+private fun version(c:Context)=c.packageManager.getPackageInfo(c.packageName,0).longVersionCode
+
+@RunWith(AndroidJUnit4::class)
+class UpgradeFrom016SeedTest{
+    @Test fun seedVersion7VideoAlbumAndPreferences(){
+        val ctx=migrationContext();assertEquals(7L,version(ctx))
+        val store=ClipStore.get(ctx);assertEquals(5,store.readableDatabase.version);assertTrue(store.all().isEmpty())
+        val f=File.createTempFile("klips-016-upgrade-",".mp4",ctx.cacheDir)
+        try{
+            InstrumentationRegistry.getInstrumentation().context.assets.open("test-tone.mp4").use{input->f.outputStream().use{input.copyTo(it)}}
+            val link=(parseSharedClip("https://youtu.be/up016000001") as LinkResult.Accepted).link
+            val id=store.create(link,Quality.HD,sharePending=true)
+            val reservation=ClipGallery.reserve(ctx.contentResolver,"Klips-016-upgrade.mp4")
+            assertTrue(store.activate(id));assertTrue(store.publishing(id,reservation.uri.toString(),reservation.displayName,false,"Видео из 0.1.6",1,160,90))
+            runBlocking{ClipGallery.copy(ctx.contentResolver,reservation.uri,f)}
+            assertTrue(store.commit(id,reservation.uri.toString()){ClipGallery.publish(ctx.contentResolver,reservation.uri)})
+            val album=requireNotNull(store.createAlbum("Старый альбом"));assertTrue(store.updateAlbumMembers(album,setOf(id),emptySet()))
+            assertTrue(ctx.getSharedPreferences("preferences",Context.MODE_PRIVATE).edit().putString("upgrade_marker",MARK)
+                .putString("upgrade_id",id).putString("upgrade_album",album).putString("upgrade_uri",reservation.uri.toString())
+                .putString("theme","DARK").putString("video_sort","OLDEST").putBoolean("rights",false).commit())
+        }finally{f.delete()}
+    }
+}
+@RunWith(AndroidJUnit4::class)
+class UpgradeFrom016VerifyTest{
+    @Test fun verifyVersion8RetainsMediaAlbumAndDoesNotForceWelcome(){
+        val ctx=migrationContext();assertEquals(8L,version(ctx));val p=ctx.getSharedPreferences("preferences",Context.MODE_PRIVATE)
+        assertEquals(MARK,p.getString("upgrade_marker",null));assertEquals("DARK",p.getString("theme",null))
+        assertEquals("OLDEST",p.getString("video_sort",null));assertFalse(p.getBoolean("rights",true))
+        val store=ClipStore.get(ctx);assertEquals(6,store.readableDatabase.version)
+        val id=requireNotNull(p.getString("upgrade_id",null));val album=requireNotNull(p.getString("upgrade_album",null))
+        val uri=Uri.parse(requireNotNull(p.getString("upgrade_uri",null)))
+        try{
+            val row=requireNotNull(store.find(id))
+            assertEquals(ClipState.DONE,row.state);assertEquals("Видео из 0.1.6",row.title)
+            assertEquals(uri.toString(),row.uri);assertTrue(row.sharePending)
+            assertNull(row.cobaltEndpoint);assertNull(CobaltPrefs.selected(ctx))
+            assertEquals(setOf(id),store.albumMemberships()[album]);assertEquals("Старый альбом",store.albums().single{it.id==album}.name)
+            assertEquals(false,ClipGallery.pending(ctx.contentResolver,uri))
+            val ex=android.media.MediaExtractor()
+            try{ex.setDataSource(ctx,uri,null);val mime=(0 until ex.trackCount).map{ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)}
+                assertTrue(mime.any{it?.startsWith("video/")==true});assertTrue(mime.any{it?.startsWith("audio/")==true})
+            }finally{ex.release()}
+            assertFalse(WelcomePrefs.shouldShow(ctx))
+        }finally{store.deleteAlbum(album);cleanupTestMedia(ctx.contentResolver,uri);store.find(id)?.let{if(!it.state.terminal)store.cancel(id);store.forget(id)}}
+    }
+}

@@ -19,7 +19,10 @@ enum class ClipError(val label: String) {
     STORAGE("Не удалось сохранить в галерею. Проверьте свободное место."),
     ENGINE("Не удалось запустить загрузчик. Обновите приложение."),
     BACKGROUND_START("Android не разрешил фоновую загрузку. Откройте Клипс и повторите."),
-    INTERRUPTED("Загрузка прервана. Можно повторить.")
+    INTERRUPTED("Загрузка прервана. Можно повторить."),
+    COBALT_CONFIG("Сервер Cobalt изменён. Проверьте настройки и повторите."),
+    COBALT_RESPONSE("Cobalt не вернул готовый ролик. Проверьте сервер."),
+    COBALT_MULTIPLE("В публикации несколько файлов. Откройте нужный ролик.")
 }
 
 data class ClipRecord(
@@ -38,7 +41,8 @@ data class ClipRecord(
     val durationSeconds: Int = 0,
     val width: Int = 0,
     val height: Int = 0,
-    val sharePending: Boolean = false
+    val sharePending: Boolean = false,
+    val cobaltEndpoint: String? = null
 ) {
     val displayTitle: String get() = title?.takeIf { it.isNotBlank() } ?: link.platform.label
     val aspectRatio: Float get() = if (width > 0 && height > 0) (width.toFloat() / height).coerceIn(0.55f, 1.9f) else 9f / 16f
