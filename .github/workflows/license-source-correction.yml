@@ -1,0 +1,32 @@
+name: Закрытое дополнение к аудиту четырёх исходников
+on:
+  push:
+    branches: [license/source-audit]
+    paths: ['.github/workflows/license-source-correction.yml']
+permissions:
+  contents: read
+jobs:
+  verify-four:
+    if: github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/license/source-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/verify-corrected-source-urls.py "$RUNNER_TEMP/klips-four-source"
+      - name: Приложить к собственному закрытому аудиту, не публиковать
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          tag="license-review-e5accc6a6799be84e5a25dbc2635ecd69daa8c18"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName,targetCommitish | jq -e --arg tag "$tag" '.isDraft and .tagName == $tag and .targetCommitish == "e5accc6a6799be84e5a25dbc2635ecd69daa8c18"'
+          src="$RUNNER_TEMP/klips-four-source"
+          tar -C "$src" -cf "$RUNNER_TEMP/corrected-source-supplement.tar" .
+          sha256sum "$RUNNER_TEMP/corrected-source-supplement.tar"
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$src/CORRECTED-URL-REPORT.json" "$RUNNER_TEMP/corrected-source-supplement.tar"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
