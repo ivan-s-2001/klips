@@ -205,7 +205,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     val clipboard = LocalClipboardManager.current
     var text by rememberSaveable(initial) { mutableStateOf(initial.take(12000)) }
     var quality by rememberSaveable { mutableStateOf(context.getSharedPreferences("preferences", Context.MODE_PRIVATE).getString("download_quality", Quality.AUTO.name).orEmpty().takeIf { name -> Quality.entries.any { it.name == name } } ?: Quality.AUTO.name) }
-    var qualityExpanded by rememberSaveable { mutableStateOf(!share) }
+    var qualityExpanded by rememberSaveable { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(hasConsent(context)) }
     var consentVisible by rememberSaveable { mutableStateOf(!hasConsent(context)) }
     var submitting by rememberSaveable { mutableStateOf(false) }
@@ -217,8 +217,8 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     LaunchedEffect(Unit) { submitting = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!share) {
-            if (onClose != null) KlipsSheetHeader("Скачать и поделиться", onClose)
-            else Text("Скачать и поделиться", style = Omb.text.sheetTitle)
+            if (onClose != null) KlipsSheetHeader("Добавить ссылку", onClose)
+            else Text("Добавить ссылку", style = Omb.text.sheetTitle)
         }
         if (!share || link == null) {
             TextField(
@@ -254,14 +254,14 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
             }
             Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        if (share) {
+        run {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Качество", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { qualityExpanded = !qualityExpanded }, enabled = !submitting) {
                     Text(selectedQuality.label + if (qualityExpanded) "  −" else "  +")
                 }
             }
-        } else Text("Качество", style = MaterialTheme.typography.labelLarge)
+        }
         if (qualityExpanded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Quality.entries.forEach { option ->
                 KlipsChoice(label = option.label, selected = selectedQuality == option, onClick = {
@@ -289,7 +289,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 scope.launch {
                     try {
                         saveConsent(context, agreed)
-                        val id = ClipQueue.add(context, link, selectedQuality, sharePending = true)
+                        val id = ClipQueue.add(context, link, selectedQuality, sharePending = share)
                         consentVisible = false
                         onQueued(id)
                         if (!share) text = ""
@@ -297,7 +297,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
-        ) { Text(if (submitting) "Добавляем…" else if (share || immediate) "Скачать и поделиться" else "Скачать видео", style = Omb.text.cardTitle) }
+        ) { Text(if (submitting) "Добавляем…" else if (share) "Скачать и поделиться" else "Скачать видео", style = Omb.text.cardTitle) }
 
     }
 }

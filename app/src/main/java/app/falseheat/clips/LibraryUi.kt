@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,7 +94,7 @@ import kotlinx.coroutines.withContext
 
 private enum class LibraryPage(val label: String, val icon: Int) {
     VIDEOS("Видео", R.drawable.ic_library), ALBUMS("Альбомы", R.drawable.ic_albums),
-    QUEUE("Загрузки", R.drawable.ic_queue), SETTINGS("Настройки", R.drawable.ic_settings)
+    SETTINGS("Настройки", R.drawable.ic_settings)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,7 +104,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
     val records = clips()
     val updater = rememberUpdates()
     var pageName by rememberSaveable { mutableStateOf(LibraryPage.VIDEOS.name) }
-    val page = LibraryPage.valueOf(pageName)
+    val page = runCatching { LibraryPage.valueOf(pageName) }.getOrDefault(LibraryPage.VIDEOS)
     val albumData=rememberAlbumData()
     val albums=remember(records,albumData){libraryAlbums(records,albumData)}
     var selectedAlbumKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,7 +122,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
     }
     var adding by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
-    val savedCount = records.count { it.state == ClipState.DONE }
+    val savedCount = records.count { it.redirectTo == null && it.state != ClipState.CANCELED }
     val preferences = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +202,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
                                 DropdownMenuItem(text = { Text("Источник", style = Omb.text.meta, color = Omb.colors.primary) }, enabled = false, onClick = {})
                                 GalleryFilter.entries.filter { value ->
                                     value == GalleryFilter.ALL || value == platformFilter ||
-                                        records.any { it.state == ClipState.DONE && matchesGalleryFilter(it.link, value) }
+                                        records.any { it.redirectTo == null && it.state != ClipState.CANCELED && matchesGalleryFilter(it.link, value) }
                                 }.forEach { value ->
                                     DropdownMenuItem(text = { Text(value.label, fontWeight = if (platformFilter == value) FontWeight.Bold else FontWeight.Normal) },
                                         onClick = { setFilter(value); sorting = false })
@@ -257,6 +258,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
                         NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
                             modifier=Modifier.testTag("nav-${target.name.lowercase()}"),
                             alwaysShowLabel=!compact,
+                            colors=NavigationBarItemDefaults.colors(selectedIconColor=Omb.colors.primary,selectedTextColor=Omb.colors.primary,indicatorColor=Omb.colors.primaryContainer),
                             icon = { Icon(painterResource(target.icon), contentDescription = if(compact)target.label else null) },
                             label = { Text(target.label, style = Omb.text.navLabel, maxLines=1, overflow=TextOverflow.Ellipsis, textAlign=androidx.compose.ui.text.style.TextAlign.Center) })
                     }
@@ -267,9 +269,8 @@ internal fun LibraryHome(notifications: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             when (page) {
                 LibraryPage.VIDEOS -> VideoLibrary(records, updater, query, sort, platformFilter, gridMode, gridState,
-                    onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
+                    onAdd = { adding = true })
                 LibraryPage.ALBUMS -> if(selectedAlbum==null) AlbumsOverview(albums){selectedAlbumKey=it} else AlbumDetailGrid(selectedAlbum)
-                LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
                 LibraryPage.SETTINGS -> SettingsPage(updater,onHelp={help=true})
             }
         }
@@ -297,10 +298,9 @@ internal fun LibraryHome(notifications: () -> Unit) {
             containerColor = Omb.colors.surface, shape = KlipsShapes.sheet) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = KlipsSpace.gutter, vertical = KlipsSpace.gap)) {
                 DownloadForm("", false, notifications, onClose = { adding = false }) { id ->
-                    pageName = LibraryPage.QUEUE.name
+                    pageName = LibraryPage.VIDEOS.name
                     adding = false
-                    if (IncomingSharePrefs.get(context) == IncomingShareMode.IMMEDIATE)
-                        context.startActivity(Intent(context, ShareActivity::class.java).putExtra("queued_id", id))
+                    scope.launch { gridState.scrollToItem(0) }
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -312,16 +312,15 @@ internal fun LibraryHome(notifications: () -> Unit) {
 @Composable
 private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort,
     filter: GalleryFilter, gridMode: GalleryGridMode, gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
-    onAdd: () -> Unit, showQueue: () -> Unit) {
+    onAdd: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val noNotifications = remember(lifecycle, records) { !downloadNotificationsAvailable(context) }
     val pendingShare = records.firstOrNull { it.state == ClipState.DONE && it.sharePending && it.uri != null }.takeIf { noNotifications }
-    val visible = remember(records, query, sort, filter) { filteredGalleryVideos(records, query, sort, filter) }
+    val visible = remember(records, query, sort, filter) { filteredGalleryFeed(records, query, sort, filter) }
     val sections = remember(visible, sort) { gallerySections(visible, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
-    val active = records.count { !it.state.terminal }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = if (gridMode == GalleryGridMode.COMPACT) 105.dp
             else if (LocalDensity.current.fontScale >= 1.3f) 188.dp else 152.dp),
@@ -331,21 +330,8 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
         horizontalArrangement = Arrangement.spacedBy(if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp),
         verticalItemSpacing = if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp
     ) {
-        if (updater.candidate != null || updater.message != null || active > 0 || pendingShare != null) item(span = StaggeredGridItemSpan.FullLine) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (updater.candidate != null || updater.message != null) UpdateCard(updater)
-                pendingShare?.let { PendingShareCard(it) }
-                if (active > 0) Surface(shape = KlipsShapes.banner, color = Omb.colors.primaryContainer,
-                    modifier = Modifier.fillMaxWidth()) {
-                    KlipsAdaptiveActionRow(Modifier.padding(KlipsSpace.gutter), label = {
-                        Column(verticalArrangement = Arrangement.spacedBy(KlipsSpace.smallGap)) {
-                            Text("Загрузки: $active", color = Omb.colors.onPrimaryContainer, style = Omb.text.cardTitle)
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                        }
-                    }, action = { TextButton(onClick = showQueue) { Text("Открыть") } })
-                }
-            }
-        }
+        if (updater.candidate != null) item(key="available-update",span=StaggeredGridItemSpan.FullLine) { GalleryUpdateStrip(updater) }
+        pendingShare?.let { row -> item(key="pending-share-"+row.id,span=StaggeredGridItemSpan.FullLine) { PendingShareCard(row) } }
         if (visible.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
             if (savedCount == 0) EmptyLibrary(onAdd) else Surface(shape = KlipsShapes.banner, color = Omb.colors.surfaceContainer) {
                 Text("Ничего не найдено.", Modifier.padding(22.dp), style = MaterialTheme.typography.bodyLarge)
@@ -357,8 +343,9 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             }
             items(section.records, key = { it.id }) { row ->
-                VideoTile(row, compact = gridMode == GalleryGridMode.COMPACT,
+                if(row.state==ClipState.DONE) VideoTile(row, compact = gridMode == GalleryGridMode.COMPACT,
                     open = { PlayerActivity.open(context, row.id, query, sort, filter) })
+                else GalleryPendingTile(row,gridMode==GalleryGridMode.COMPACT)
             }
         }
     }
@@ -500,24 +487,6 @@ internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, r
     )
 }
 
-@Composable
-private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
-    val active = records.filter { !it.state.terminal }
-    val failed = records.filter { it.state in setOf(ClipState.FAILED, ClipState.CANCELED) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (active.isEmpty()) item {
-            KlipsGroup {
-                Text("Очередь пуста", style = Omb.text.cardTitle)
-                TextButton(onClick = onAdd) { Text("Добавить ссылку") }
-            }
-        }
-        items(active, key = { it.id }) { ClipItem(it) }
-        if (failed.isNotEmpty()) item { Text("Не завершились", style = Omb.text.cardTitle) }
-        items(failed, key = { it.id }) { ClipItem(it) }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsPage(updater: UpdateController,onHelp:()->Unit) {
@@ -570,4 +539,65 @@ private fun SettingsPage(updater: UpdateController,onHelp:()->Unit) {
         TextButton(onClick = { showLicenses = true }) { Text("Лицензии открытого ПО") }
     }
     if (showLicenses) LicenseDialog { showLicenses = false }
+}
+
+/** A pending row occupies its future media position. Stable grid keys keep the tile
+ * in place as the same durable row becomes a real thumbnail. */
+@Composable
+private fun GalleryPendingTile(record:ClipRecord,compact:Boolean) {
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var details by rememberSaveable(record.id){mutableStateOf(false)}
+    val failed=record.state==ClipState.FAILED
+    val status=when(record.state){
+        ClipState.QUEUED->"В очереди"
+        ClipState.PUBLISHING->"Сохранение"
+        ClipState.FAILED->"Ошибка"
+        else->if(record.progress>=0) "${record.progress}%" else "Загрузка"
+    }
+    Surface(Modifier.fillMaxWidth().aspectRatio(if(compact)3f/4f else record.aspectRatio)
+        .testTag("video-"+record.id).clickable{details=true},
+        shape=if(compact)KlipsShapes.mediaCompact else KlipsShapes.inner,color=Omb.colors.surfaceContainer) {
+        Box(Modifier.fillMaxSize()) {
+            SourceBadge(record.link,Modifier.align(Alignment.TopStart).padding(7.dp))
+            Column(Modifier.align(Alignment.Center).padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(!failed) {
+                    if(record.progress<0||record.state==ClipState.PUBLISHING)LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(progress={record.progress.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth())
+                }
+                Text(status,style=Omb.text.meta,color=if(failed)Omb.colors.error else Omb.colors.textSecondary,maxLines=2)
+            }
+            IconButton(onClick={details=true},modifier=Modifier.align(Alignment.TopEnd)) {
+                Icon(painterResource(R.drawable.ic_more),contentDescription="Действия с загрузкой")
+            }
+        }
+    }
+    if(details)AlertDialog(onDismissRequest={details=false},
+        title={Text(record.link.platform.label)},text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(if(failed)record.error?.label.orEmpty().ifBlank{"Не удалось загрузить видео"} else status)
+                if(!failed)Text("Загрузка продолжится, если закрыть это окно.")
+            }
+        },confirmButton={TextButton(onClick={
+            details=false
+            scope.launch(Dispatchers.IO){if(failed)ClipQueue.retry(context,record.id) else ClipQueue.cancel(context,record.id)}
+        }){Text(if(failed)"Повторить" else "Отменить загрузку",color=if(failed)Omb.colors.primary else Omb.colors.error)}},
+        dismissButton={TextButton(onClick={
+            details=false
+            if(failed)scope.launch(Dispatchers.IO){ClipStore.get(context).forget(record.id)}
+        }){Text(if(failed)"Убрать" else "Закрыть")}})
+}
+
+@Composable
+private fun GalleryUpdateStrip(controller:UpdateController) {
+    if(controller.candidate==null)return
+    Surface(color=Omb.colors.primaryContainer,shape=KlipsShapes.inner) {
+        KlipsAdaptiveActionRow(Modifier.padding(horizontal=12.dp,vertical=4.dp),label={
+            Column {
+                Text("Доступно обновление",style=Omb.text.rowSub,color=Omb.colors.onPrimaryContainer)
+                if(controller.busy&&controller.progress>=0)LinearProgressIndicator(progress={controller.progress/100f},modifier=Modifier.fillMaxWidth())
+            }
+        },action={TextButton(onClick=controller::downloadOrInstall,enabled=!controller.busy){Text("Обновить")}})
+    }
 }

@@ -52,3 +52,14 @@ internal fun adjacentGalleryId(orderedIds: List<String>, current: String, direct
     val currentIndex = orderedIds.indexOf(current)
     return if (currentIndex < 0) null else orderedIds.getOrNull(currentIndex + direction)
 }
+
+internal fun filteredGalleryFeed(records:List<ClipRecord>,query:String,sort:VideoSort,filter:GalleryFilter):List<ClipRecord> {
+    val text=query.trim().lowercase(Locale.ROOT)
+    val visible=records.filter{it.redirectTo==null&&it.state!=ClipState.CANCELED&&
+        matchesGalleryFilter(it.link,filter)&&(text.isEmpty()||listOf(it.displayTitle,it.link.platform.label,it.link.url).any{v->v.lowercase(Locale.ROOT).contains(text)})}
+    return when(sort){
+        VideoSort.NEWEST->visible.sortedWith(compareByDescending<ClipRecord>{it.activityAt}.thenByDescending{it.id})
+        VideoSort.OLDEST->visible.sortedWith(compareBy<ClipRecord>{it.activityAt}.thenBy{it.id})
+        VideoSort.TITLE->visible.sortedWith(compareBy<ClipRecord>{it.displayTitle.lowercase(Locale.ROOT)}.thenByDescending{it.activityAt})
+    }
+}
