@@ -30,6 +30,15 @@ adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n app.falseheat.clips.x86audit/app.falseheat.clips.MainActivity | tee "$RUNNER_TEMP/x86-launch.txt"
 grep -F 'Status: ok' "$RUNNER_TEMP/x86-launch.txt"
 adb shell pm path app.falseheat.clips.x86audit | grep -F 'base.apk'
+# Standalone launch used a disposable preflight APK; AGP may regenerate its debug signer.
+# Only remove that exact package on this verified, fresh CI x86 emulator.
+test "$(adb get-serialno | tr -d '\r')" = emulator-5554
+adb uninstall app.falseheat.clips.x86audit | grep -Fx Success
+if adb shell pm path app.falseheat.clips.x86audit | tr -d '\r' | grep -Fq 'base.apk'; then
+  echo 'Disposable preflight app still installed' >&2
+  exit 1
+fi
+echo 'Disposable x86 audit package removed; AGP will install app and instrumentation together'
 # UTP installs exact built APK and actual instrumentation result must include all expected cases.
 ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
 python3 scripts/print-android-results.py --require
