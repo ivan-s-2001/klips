@@ -17,6 +17,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Пометить предыдущий закрытый кандидат непроверенным
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          tag="candidate-16k-4b5c05a491c01aeaacb8a06821e4f9f7015aaf4a"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName,targetCommitish > "$RUNNER_TEMP/old-16k-draft.json"; then
+            jq -e --arg tag "$tag" '.isDraft and .tagName == $tag and .targetCommitish == "4b5c05a491c01aeaacb8a06821e4f9f7015aaf4a"' "$RUNNER_TEMP/old-16k-draft.json" >/dev/null
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Клипс — 16 КБ: только сборка, НЕ ПРОВЕРЕНО" --notes "ELF и APK собраны и проверены статически. Реальный эмулятор подтвердил PAGE_SIZE=16384, но Android system_server потерял ActivityManager/PackageManager; инструментальные тесты НЕ запускались. Не устанавливать как проверенный кандидат. Не стабильный канал."
+          fi
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
@@ -45,6 +56,7 @@ jobs:
           ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :receiver-test:assembleDebug
           python3 scripts/repack-ffmpeg-16k.py --original "$RUNNER_TEMP/klips-ffmpeg-upstream.aar" --derived "$KLIPS_WEBP_16K_AAR" --verify-only --verify-apk app/build/outputs/apk/debug/app-debug.apk --manifest "$RUNNER_TEMP/klips-webp16k/out/webp16k-report.json"
           python3 scripts/test_local_engine.py app/build/generated/engine/yt-dlp
+          ./gradlew --stop
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -56,21 +68,24 @@ jobs:
           target: google_apis_ps16k
           arch: x86_64
           profile: pixel_2
-          disk-size: 4G
-          ram-size: 2048M
-          emulator-boot-timeout: 180
+          disk-size: 6G
+          ram-size: 4096M
+          emulator-boot-timeout: 300
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash scripts/test-16k-runtime.sh
       - name: Отчёт тестирования
         if: always()
-        run: python3 scripts/print-android-results.py
+        run: |
+          if [[ -f "$RUNNER_TEMP/klips-16k-instrumentation.txt" ]]; then tail -100 "$RUNNER_TEMP/klips-16k-instrumentation.txt"; fi
       - name: Закрытый кандидат 16 КБ после реального теста
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          python3 scripts/check-16k-instrumentation.py "$RUNNER_TEMP/klips-16k-instrumentation.txt"
+          python3 scripts/check-png.py "$RUNNER_TEMP"/klips-screenshots/{gallery,add-link,share-target}.png
           work="$RUNNER_TEMP/klips-webp16k/out"
           mkdir -p "$RUNNER_TEMP/klips-16k-result"
           apk="$RUNNER_TEMP/klips-16k-result/Klips-debug-16k.apk"
