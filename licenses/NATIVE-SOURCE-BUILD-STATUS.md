@@ -101,3 +101,41 @@ PASS: core ncurses intact; original first 4 archive URLs/versions/checksums byte
 ```
 
 CI повторно сверяет обе exact SHA, повторно проверяет buildorder и запускает QuickJS перед FFmpeg/CA и Python/Cryptodome. Бюджет 60 мин, обычный официальный pinned Docker. Уже скомпилированные в текущем запуске пакеты по возможности сохраняются в отдельный *внутренний черновик* (draft=true до и после uploads, SHA assets), не в публичный GitHub Actions artifact или опубликованный релиз. Даже при частичной сборке это не релиз, не пакет установки; source review/linkage/runtime verification still required.
+
+
+## Четвёртый запуск: QuickJS/FFmpeg/CA собраны и сохранены для проверки
+
+[51787901581](https://github.com/ivan-s-2001/klips/actions/runs/51787901581), job 160102216051, commit `919781301bc1aa823c4cfe417e997d8d33fe0f59`.
+Preflight SUCCESS. Точная переработанная ncurses собирается без foot archive; защищённая проверка четырёх остальных sources прошла, `termux - build of 'ncurses' done` 13:00:53 UTC, затем readline успешно 13:01:05.
+
+Всего 28 уникальных пакетов завершили source build согласно журналу:
+```text
+quickjs, libandroid-glob, libandroid-stub, libbz2, liblzma, ca-certificates,
+zlib, openssl, ffmpeg, libandroid-support, ncurses, readline, gdbm,
+libandroid-posix-semaphore, libcrypt, libexpat, libffi, tcl, libsqlite,
+brotli, libpng, freetype, ttf-dejavu, fontconfig, xorg-util-macros,
+xorgproto, libxau, libxdmcp
+```
+
+3/5 целевых пакетов: QuickJS 1:20250426-1 (12:54:17 UTC), FFmpeg 7.1.1-6 (13:00:05), CA 1:2025.09.09 (13:00:06, также dependency build ранее). Python и Cryptodome не завершены.
+
+Внутренний черновик с упакованными завершёнными прямыми target DEB и evidence создан и проверен API до и после upload: draft id `497331968`, asset id `940669235`, `klips-native-arm64-source-review.tar.gz`, bytes 11722745, SHA256 `361bfecd9ff8e978c34642c4d51e8eb471a6b092c2401d60806cdf66e04c625e`. **Не публиковать.** Вложенные данные (dpkg-deb metadata + contents validated):
+| Package | SHA256 |
+|---|---|
+| ca-certificates-java_1:2025.09.09_all.deb | 846cbc7bd637cca8977d667afa4490500eed8eed4bb7c1effab509589533815d |
+| ca-certificates_1:2025.09.09_all.deb | 8c0e2e3f5ddd66088948c9123f07bd76f3967f7b75ad4ade74260ee8ef297d34 |
+| ffmpeg_7.1.1-6_aarch64.deb | fe39b9238eea413865029189954b03aebf5614dc4fd719aa617159f0d6fa7ce9 |
+| quickjs_1:20250426-1_aarch64.deb | 94d4a1ebf8af077e7de2386bee0362305f499a38ed771f4e32850748e25a2f35 |
+
+Recipe patch SHA256 `a80bf1ef26af003e97ce5bb146a28bbe79465bfd2b6b364104f2be4e0bd2b193`; архив содержит этот diff, source commit, pinned builder digest, NDK properties, build log, verified package hashes/inventory and INTERNAL REVIEW warning. Подпакеты зависимостей собраны, но `-F` не передал свой output directory в child processes: в этом архиве 4 DEB, а не все 28 пакетов. Не является полной dependency closure. На следующем запуске нужно собирать и включать стандартный Termux output directory для dependency DEB (после подтверждения точного пути), но только в internal draft.
+
+**Новый конкретный blocker:** Python 3.12.11 pinned recipe имеет build dependency tk, требует `_tkinter` (включая tk/libx11/xcb dependencies). Сборка дошла до xcb-proto 1.17.0, исходный архив успешно загружен, затем:
+```text
+checking whether python3.12 version is >= 2.5... no
+configure: error: Python interpreter is too old
+```
+Это не checksum mismatch, configure recipe явно задаёт `PYTHON=python${TERMUX_PYTHON_VERSION}` = python3.12. Pinned upstream setup-ubuntu предполагает Ubuntu 24.04 и python3.12-venv, а новый официальный builder digest из более поздней эпохи был проверен только на python3 (не python3.12). Пока не доказано, отсутствует ли интерпретатор вообще, выбирается несовместимый или ломается version probe.
+
+Минимальный следующий путь: fail-closed preflight реального `command -v python3.12; python3.12 -c "import sys; assert sys.version_info[:2] == (3,12)"`, отдельно `/usr/bin/python3.12` (Termux crossenv применяет абсолютный путь), venv и host development features. Если точного интерпретатора нет, использовать pinned CPython 3.12.11 source SHA `c30bb24b7f1e9a19b11b55a546434f74e739bb4c271a3e3a80ff4380d49f7adb` для локального host build из проверенных исходников; venv/pip/host stdlib modules проверяются до target compile. Без подмены версий, без отключения integrity checks. Альтернатива для headless Klips — отдельный проверяемый CPython recipe без Tk GUI, явно отключающий только _tkinter и изменяющий список ожидаемых модулей; это не implemented/verified. Приоритет — сохранить полный Python recipe если возможно.
+
+Не запущено новых CI, ничего не опубликовано, нет полностью собранного runtime/AAR/APK, SOURCE-COMPLETE отсутствует. Отдельно: secure signing по-прежнему должен быть завершён владельцем.
