@@ -1,0 +1,371 @@
+name: Клипс 0.1.8 — закрытая неподписанная ARM64 release-сборка
+on:
+  push:
+    branches: [feature/klips-0.1.8-combined]
+    paths: [.github/workflows/selfbuilt-arm64-018-release-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: klips-selfbuilt-arm64-018-release
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/feature/klips-0.1.8-combined'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify all actual scoped Android evidence and production source equivalence
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior_prod=e9443809fac49810e2d6d09d5632e992694335a7
+          focus_prod=572399a6d37b5f2d18da6fa4d987e61b3e1fb4aa
+          combined_baseline=1c4c769227f7f5aed6a662fa1fbfc69d8c7fc3e1
+          final_prod=154e2dd86433458f006ecf87aca1746a89756f8e
+          export PRIOR_X86=96e6f92ebb2fdb40d1764578737be9d6e5359c1a
+          export FOCUSED_X86=bcda90fa37bedfbfceeb451ed307c37440520045
+          export COMBINED_X86=66c2b42861936ed253beef08e80a476b01d29e07
+          export FOCUS_RUN=51857056404
+          export COMBINED_RUN=51858329294
+          export PLAYER_DEFAULT_RUN=51863932978
+          export PLAYER_DEFAULT_X86=bbe9f1bbf2e66a8d99d2ee6cc12972f4cc50ac56
+          export PLAYER_SMALL_RUN=51865126607
+          export PLAYER_SMALL_X86=14fbd8f679ae9bf998956bbab751877fdb712ec2
+          export PLAYER_FOCUS_RUN=51866020910
+          export PLAYER_FOCUS_X86=f2bc5524a966816f9f2a0669bb0b7b6d8dac2f56
+          git fetch --no-tags --depth=1 origin "2d17cf9f4a11e49393861f6b328392fa0b4fa160" "$prior_prod" "$focus_prod" "$combined_baseline" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86" "$PLAYER_DEFAULT_X86" "$PLAYER_SMALL_X86"
+          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$combined_baseline $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $PLAYER_DEFAULT_X86" "$final_prod $PLAYER_SMALL_X86" "$final_prod $GITHUB_SHA";do
+            read -r source tested <<< "$pair"
+            git diff --exit-code "$source" "$tested" -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
+          done
+          git diff --name-only "$prior_prod" "$final_prod" -- app/src/main | sort > "$RUNNER_TEMP/actual-combined-diff.txt"
+          cat > "$RUNNER_TEMP/scoped-combined-diff.txt" <<'FILES'
+          app/src/main/java/app/falseheat/clips/ClipEngine.kt
+          app/src/main/java/app/falseheat/clips/ClipModel.kt
+          app/src/main/java/app/falseheat/clips/ClipStore.kt
+          app/src/main/java/app/falseheat/clips/ClipUi.kt
+          app/src/main/java/app/falseheat/clips/ClipWorker.kt
+          app/src/main/java/app/falseheat/clips/CobaltEngine.kt
+          app/src/main/java/app/falseheat/clips/LibraryUi.kt
+          app/src/main/java/app/falseheat/clips/LocalDirectMedia.kt
+          app/src/main/java/app/falseheat/clips/LocalMediaPlan.kt
+          app/src/main/java/app/falseheat/clips/PlayerActivity.kt
+          app/src/main/java/com/yausername/youtubedl_android/YoutubeDL.kt
+          app/src/main/res/drawable/ic_player_pause.xml
+          app/src/main/res/drawable/ic_player_volume.xml
+          FILES
+          diff -u "$RUNNER_TEMP/scoped-combined-diff.txt" "$RUNNER_TEMP/actual-combined-diff.txt"
+          python3 scripts/check-combined-018-scope.py "$prior_prod" "$focus_prod" "$final_prod" "$combined_baseline"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51855159288" | jq -e --arg sha "$PRIOR_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FOCUS_RUN" | jq -e --arg sha "$FOCUSED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMBINED_RUN" | jq -e --arg sha "$COMBINED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_DEFAULT_RUN" | jq -e --arg sha "$PLAYER_DEFAULT_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_SMALL_RUN" | jq -e --arg sha "$PLAYER_SMALL_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_FOCUS_RUN" | jq -e --arg sha "$PLAYER_FOCUS_X86" '.conclusion=="success" and .head_sha==$sha' >/dev/null
+          out="$RUNNER_TEMP/combined-x86-evidence";mkdir "$out"
+          while read -r rid aid size sha name;do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$RUNNER_TEMP/evidence-$rid.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" --arg name "$name" '.draft==true and any(.assets[];.id==$aid and .digest==$digest and .size==$size and .name==$name)' "$RUNNER_TEMP/evidence-$rid.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 1 --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$out/$name"
+            test "$(stat -c %s "$out/$name")" = "$size"
+            printf '%s  %s\n' "$sha" "$out/$name" | sha256sum -c -
+          done <<'ASSETS'
+          497780470 943057431 311139 42a246ca82de3399ef7e5ed5c33381adfe600b6ebc9acbedb5533aca5e5b4a58 X86-ANDROID-TEST-RESULTS.tar.gz
+          497780470 943060483 749 e6ba2592e8eaa5ada6bcebc6d2b53a7ff99a31363db7c73816269301a13eb72c omb-design-default.txt
+          497780470 943060574 748 215a5c5cd8ed2af7f60c341d5335a8e3b66f6e5636f5147c5dd4c84aa92fdad9 omb-design-small.txt
+          497780470 943062853 773 3a255593e6795d21bc9f9ee1eb445857bf09cc92ef9c458b700ebe53b376d88c welcome-default.txt
+          497780470 943063200 773 023117546f209544d1b2cb2832d6e23733a7697201020da757688e3db29b7860 welcome-small.txt
+          497780470 943063024 800 34960a3c79294fa10a5a8cd78d1308861f7fedcaa4c79b0fc37588f9b84f5cdd welcome-inbound.txt
+          497780470 943057590 792 847969c82ad78fe66829470e831fb19c43cc8b1f522bd8d51d212f80dd0f5d60 album-store.txt
+          497780470 943057667 774 ba5c37e8cd7d3c25405a3d3019397cdd90388b9e76db9aebef3e0aa5bed32dc6 album-ui-default.txt
+          497780470 943057743 774 56969ac648c1ad28adf86ce40bb986f2b8c5e1a296f0e5bcd8294d5687a27da3 album-ui-small.txt
+          497780470 943059581 784 0f8b5c438c4afa6f8e9dec58daf19e6b258b40a69fd8e1a29901bf403d631146 dedup-file.txt
+          497780470 943059473 783 a50869081b58632d9eec5b35bec8e888bad0763652ac952ea228b343222a9dc0 dedup-alias.txt
+          497780470 943059671 812 093777988cd6668b662f5260bc4eebff04d10b49b99c143c73ddf6fb4d823a56 dedup-retry-race.txt
+          497780470 943058699 748 7b05e2c7a3f83ae1c8f88767054bfe8679224064d562009b5ecc72d29985eaf1 bulk-receiver.txt
+          497789093 943103518 767 c7f5a9f43bd5ac89230b44dd7f173494c480c3799c131b6b106ba00f8ef9a70e cobalt-tls.txt
+          497789093 943103413 771 a0a6bac974aad67b82c69fe77646f2f80d87f03f78b3f06deccc3e480fe37e51 cobalt-cancel.txt
+          497789093 943103607 774 595b40903c728eb7f5374c521f6508118cc53e3c6ba6a17c416a3dec853167b1 gallery-feed.txt
+          497789093 943103654 86007 9ddfc6795e7e49be0c9bdb9cb2d3b5a5858e3f5cc9cd0c4fd41bcc8d84d54e18 gallery-inline-progress.png
+          497789093 943103553 86112 547bb943fd8d3dd0b6cff16e7bae6687ecde27121490134518f688a5c93ece0a gallery-date-jump.png
+          497789093 943103696 117484 97f0649050967f4b7e2881b6c05711637d48998b30d694e413a0d01041671e43 gallery-selection.png
+          497801298 943166666 774 dd59b5746b4d68d71ebf570b2248f0c30f89a5578024871af27c0651ce060e63 native-progressive.txt
+          497801298 943166727 776 be395b37df2f01fb27d88a5183fd94ca5491dc30d951eef962ae8ea97075556b native-split.txt
+          497801298 943166605 767 d53f5b5687e221baf7c5a54467c1ed7f217d48ec2c40cf12f02b60ca4bf8381e native-dependencies.txt
+          497801298 943166518 737 855ea93a9df90766021b518633c645eed95cfe2da99b4c4b054ca8914ed5f646 native-cancel.txt
+          497801298 943166066 805 8dce816296ef01737efd15c44e037822e998d4bb192508c35ad3a8406e10b615 local-engine-mux.txt
+          497801298 943166013 826 9d6986ff79521ef6f88c7984f926769ed9036aa159c570c16f13056e44692cc5 local-engine-denied.txt
+          497801298 943166162 780 a17aaf1ca3fe88bccb4810aab1585639be50145cc0b0304cd4d4af9aee36a216 local-engine-tls.txt
+          497801298 943166990 785 e5b300aa0b4b0e6f9b88ab91bb125a60256d7145e5644d89dbb723038b11b764 queue-local-route.txt
+          497801298 943165866 793 036725c83fa5b414e0a800d74d43853626be5e06cdbc5f546f6f8aaadba63670 legacy-store.txt
+          497801298 943165644 781 52612baea43030d8a074144c7a2c1db189638a159f2bbd321a6ce11666ff93df auto-foreground.txt
+          497801298 943165528 762 b9ab11f6425ea0e18cae8ecd5a2bd77efd7df212f8cda032bf436652d9301dcd auto-background.txt
+          497801298 943165682 766 137695283c50496762929cb0e02b1459ca956ea0a2c7834586d091be749f2512 auto-recreation.txt
+          497801298 943165595 747 382f00cc26fe8e651fc3c8c015f4f7c983f8c671ed605361fd6cfaa6c869a6c8 auto-cancel.txt
+          497801298 943166884 765 bbd07c077fde7fe2644aeb911157c1e874db54897cea3cc85d333244fa19ca6b notification-sequence.txt
+          497801298 943166934 808 8f1f16387f16fd5dcc8c66e10478c0d15d7959fdf68b3a4a66bbc2debebda45b notification-share.txt
+          497801298 943166822 777 e0ba94cb8a35b455a08f67ad8d1ee8be8a3b5af887266751699f3aeeb2d4d286 notification-cancel.txt
+          497801298 943166295 805 7347499ce8c8dd18fce2e0dd35bee3d7617893840e041ad1d54376ed37fa9b06 local-settings-default.txt
+          497801298 943166454 804 1f3af5755d848a136222b0c3467c17872b3cdd65550fd1bebd613343b7279629 local-settings-small.txt
+          497801298 943167246 807 0853b19cf8f6fc622cd393c9f49301981bcdd401167806e0f62989c5ad5989e3 reels-default.txt
+          497801298 943167466 807 88cd1c30c14f3c3d7bae7757fd84b55032e8af7303b0f6a18118289dfc9320c5 reels-small.txt
+          497801298 943167353 807 43209a751059cad31443a004f75604b98415c5eba2a3bcad5f61104cf3e1904a reels-landscape.txt
+          497801298 943167918 764 0aa1d51b392bdbea9c630154a31eb72fbdd36ab4ba96a02286dfd55678721f6c upgrade-seed.txt
+          497801298 943168053 804 b50b0b7e4861b123693d2762ad6a47ad52e98f2f4bd0cc1debcb46d9876d79c5 upgrade-verify.txt
+          497801298 943167827 65 ebc53b71a5149e8dabbcde148dff2b7b11be7550c580591e667f9133a13c82d1 upgrade-old-digest.txt
+          497801298 943167618 1026 bcc68945e93f2209d81394760341e09b0b974775bc992cc8e6753756d7a6e518 upgrade-installed-old-cert.txt
+          497801298 943167760 65 ebc53b71a5149e8dabbcde148dff2b7b11be7550c580591e667f9133a13c82d1 upgrade-new-digest.txt
+          497801298 943167546 1026 bcc68945e93f2209d81394760341e09b0b974775bc992cc8e6753756d7a6e518 upgrade-installed-new-cert.txt
+          497801298 943167971 65 ebc53b71a5149e8dabbcde148dff2b7b11be7550c580591e667f9133a13c82d1 upgrade-test-digest.txt
+          497801298 943167690 1026 bcc68945e93f2209d81394760341e09b0b974775bc992cc8e6753756d7a6e518 upgrade-installed-test-cert.txt
+          497832161 943337827 789 7dfeb3ab6358090f69a22c41ddd6b84180863bca597fb41888578feebaffceb1 reels-controls-default.txt
+          497832161 943337469 34269 e97fce43aa3ce2c82091eeedd931c459a6b30ed9b3393a8dabdd8e43d3799e7c reels-controls-default-boost.png
+          497832161 943337644 39099 0746bb5d61beded8a080831b2ed1d1a4a931d7bd06ba922895328f75bec0e305 reels-controls-default-paused-seek.png
+          497832161 943337742 34158 03a5be54743300d8bf44eb6060c7586b81b38d160f690d3a3911b0453aea224a reels-controls-default.png
+          497832161 943338168 52806 7bbb0979c4a2309ba0a84915a7238729258673a0e17db3c6f97b1967c0d4e6ae reels-controls-rotated.png
+          497832161 943337566 307 78348f93364920c7089852da954d0ad9a3eee50946bf81fd249852a27c3a305a reels-controls-default-gesture.txt
+          497837967 943374230 789 5940ace0ec75c007e90f07a80324ea43459d4d47cd016fc943d30aead7d56b31 reels-controls-small.txt
+          497837967 943374023 33828 55c73d7d049e70c2444ebb9d44414648079ac83d6128482b0ab2a1228e3d09cf reels-controls-small-boost.png
+          497837967 943374139 36793 fb7056debbcb9e1e65c7dd5bff427439bc95139baeca2790e88a943ae34fda70 reels-controls-small-paused-seek.png
+          497837967 943374185 32607 7bad6232847475f88c74bd3da7b5625d11848fe69c449576cb14cf123b11d1cb reels-controls-small.png
+          497837967 943374084 303 ee140e4dfee06584e434011116f969e963a5cd9903eed9aba7b78548b01a244a reels-controls-small-gesture.txt
+          497842601 943398273 73 a898f387117db219551483e603b75920e43b67b6c1ee38b849cd7abfbee1a77d PLAYER-FOCUS-018-RESULTS.json
+          497842601 943398447 55306 9a2107089214436b33c13f67f88c4cc8e452ca7d8f9face0b7c420c21e759ea8 reels-controls-landscape-boost.png
+          497842601 943398524 305 1ab4ecd9d19da4d631d2e4ebfbecc1aeeda39784b2430986f4ed8462f2e321fd reels-controls-landscape-gesture.txt
+          497842601 943398590 58461 46a3c1c2240c92fa7f2053bf41c651593f999e767c8fd7ed2dd8f66c4c3a90e7 reels-controls-landscape-paused-seek.png
+          497842601 943398679 52603 8d56b6a79a2688ce5f39909a8e788cfdfc74b7977f16265c29c027d42b1f0b96 reels-controls-landscape.png
+          497842601 943398770 789 45ad88e34647fffbf27f2b901e84d34440879e8bce53835ba8e872b5f5cc0409 reels-controls-landscape.txt
+          ASSETS
+          python3 scripts/verify-combined-018-results.py "$out" "$RUNNER_TEMP/klips-018-x86-results.json"
+      - name: Fetch verified owner-only source-build inputs
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REPOSITORY" = ivan-s-2001/klips
+          test "$GITHUB_REF" = refs/heads/feature/klips-0.1.8-combined
+          m=licenses/arm64-runtime-inputs.json
+          work="$RUNNER_TEMP/klips-selfbuilt-inputs"
+          mkdir "$work"
+          for group in python ffmpeg glob; do
+            rid="$(jq -er --arg group "$group" '.bundles[$group].releaseDraftId' "$m")"
+            aid="$(jq -er --arg group "$group" '.bundles[$group].assetId' "$m")"
+            sha="$(jq -er --arg group "$group" '.bundles[$group].sha256' "$m")"
+            size="$(jq -er --arg group "$group" '.bundles[$group].size' "$m")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$work/$group-draft.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size)' "$work/$group-draft.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 2 --max-time 120 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$work/$group.tar.gz"
+            test "$(stat -c %s "$work/$group.tar.gz")" = "$size"
+            printf '%s  %s\n' "$sha" "$work/$group.tar.gz" | sha256sum -c -
+          done
+          # Never publish these input archives; the final build step receives no token.
+      - name: Verify source wrapper and stage exact ARM64 bytes
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-selfbuilt-wrapper.py
+          git init "$RUNNER_TEMP/klips-mutagen"
+          git -C "$RUNNER_TEMP/klips-mutagen" remote add origin https://github.com/quodlibet/mutagen.git
+          git -C "$RUNNER_TEMP/klips-mutagen" fetch --depth=1 origin e38a475b4e00e248e04c50901d75b526464550d3
+          git -C "$RUNNER_TEMP/klips-mutagen" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/klips-mutagen" rev-parse HEAD)" = e38a475b4e00e248e04c50901d75b526464550d3
+          out="$RUNNER_TEMP/klips-selfbuilt-runtime"
+          python3 scripts/stage-arm64-runtime.py \
+            --manifest licenses/arm64-runtime-inputs.json \
+            --python-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/python.tar.gz" \
+            --ffmpeg-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/ffmpeg.tar.gz" \
+            --glob-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/glob.tar.gz" \
+            --mutagen "$RUNNER_TEMP/klips-mutagen" --out "$out"
+          python3 scripts/verify-staged-arm64-runtime.py "$out"
+          python3 - "$out" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          actual=json.loads((p/"RUNTIME-REVIEW.json").read_text())
+          expected=json.loads(pathlib.Path("licenses/arm64-stage-review.json").read_text())
+          assert actual["jni"]==expected["jni"] and actual["elfInventory"]==expected["elfInventory"]
+          assert actual["publicReleaseAllowed"] is False
+          print("Six JNI hashes + 146 exact ELFs match independent local staging")
+          PY
+          # Packaging-only fix proven on Android 15 x86_64 15/15.
+          python3 scripts/strip-lzma-build-alias.py "$out" --expected-report-sha 834cafbfa1bc85866c65e8e2932fe2a431c1f1f9e6f8675c615ab37552ecef51
+          printf '%s  %s\n' 9369a48054afb2a1d4344dd4695e74ee2bcef92130a45e730b3605aa05347682 "$out/RUNTIME-REVIEW.json" | sha256sum -c -
+          python3 scripts/verify-staged-arm64-runtime.py "$out"
+          echo "KLIPS_SELFBUILT_RUNTIME_DIR=$out" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - run: sdkmanager "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Prove both late Gradle classpaths and lint consumers with exact notice fixtures
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/klips-late-gradle-fixture"
+          python3 scripts/make-runtime-notice-fixture.py "$fixture"
+          KLIPS_RUNTIME_NOTICE_SCRIPT="$GITHUB_WORKSPACE/gradle/runtime-notices.gradle" ./gradlew --no-configuration-cache --offline -p "$fixture" verifyFixture
+          for variant in debug release; do
+            python3 scripts/verify-runtime-notice-assets.py "$fixture/$variant-graph.json" "$fixture/build/generated/runtime-notice-assets/$variant"
+          done
+      - name: Build unsigned release variant with exact licence inventory and existing JVM tests
+        timeout-minutes: 18
+        env:
+          KLIPS_VERSION_CODE: '9'
+          KLIPS_VERSION_NAME: 0.1.8
+          KLIPS_LICENSE_CONFIGURATION: releaseRuntimeClasspath
+          KLIPS_JAVA_LICENSE_OUT: ${{ runner.temp }}/klips-release-license
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check_manifest.py
+          ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory :app:prepareReleaseRuntimeNotices :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          mkdir "$dir"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$dir/Klips-arm64-release-unsigned.apk"
+          apk="$dir/Klips-arm64-release-unsigned.apk"
+          python3 scripts/verify-selfbuilt-arm64-apk.py --apk "$apk" --staging "$KLIPS_SELFBUILT_RUNTIME_DIR" --layout app/src/main/assets/selfbuilt-runtime-layout.json --out "$dir/SELFBUILT-REVIEW.json"
+          python3 scripts/verify-runtime-notice-assets.py "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" "$apk"
+          python3 - "$apk" <<'PY'
+          import zipfile,pathlib,hashlib,sys
+          root=pathlib.Path('.')
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for name in ('OpenMemeBand-LICENSE.txt','Fonts-OFL-LICENSE.txt','SimpleIcons-LICENSE.md','SimpleIcons-TRADEMARK-NOTICE.md'):
+                  assert z.read('assets/licenses/'+name)==(root/'licenses'/name).read_bytes(),name
+              fonts={hashlib.sha256((root/'app/src/main/res/font'/n).read_bytes()).hexdigest() for n in ('nunito.ttf','bricolage_grotesque.ttf')}
+              found={hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('res/') and n.endswith('.ttf')}
+              assert fonts<=found,(fonts,found)
+          print('Exact OMB MIT, font OFL, Simple Icons notices and unchanged fonts embedded')
+          PY
+          jq -e '.nativeEntries["lib/arm64-v8a/libandroidx.graphics.path.so"].sha256=="17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1"' "$dir/SELFBUILT-REVIEW.json" >/dev/null
+          jq --arg status internal-unsigned-release-apk-static-verified '.status=$status' "$dir/SELFBUILT-REVIEW.json" > "$dir/SELFBUILT-REVIEW.json.tmp"
+          mv "$dir/SELFBUILT-REVIEW.json.tmp" "$dir/SELFBUILT-REVIEW.json"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$apk" | tee "$dir/APK-VERSION.txt"
+          grep -F "package: name='app.falseheat.clips' versionCode='9' versionName='0.1.8'" "$dir/APK-VERSION.txt"
+          grep -F "native-code: 'arm64-v8a'" "$dir/APK-VERSION.txt"
+          if "$tools/apksigner" verify "$apk"; then echo 'Unexpected signature: refuse'; exit 1; fi
+          "$tools/zipalign" -c -P 16 -v 4 "$apk" > "$dir/ZIPALIGN.txt"
+          sha256sum "$tools/lib/apksigner.jar" | awk '{print $1"  apksigner.jar"}' > "$dir/SDK-APKSIGNER-SHA256.txt"
+          cp "$tools/source.properties" "$dir/SDK-BUILD-TOOLS-PROPERTIES.txt"
+          python3 - "$apk" "$dir/APK-MANIFEST-SHA256.txt" <<'PY'
+          import hashlib,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              digest=hashlib.sha256(z.read("AndroidManifest.xml")).hexdigest()
+          open(sys.argv[2],"w").write(digest+"  AndroidManifest.xml\n")
+          PY
+          # Exact SDK archive checked independently from Google repository metadata.
+          printf '%s  %s\n' 2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180 "$tools/lib/apksigner.jar" | sha256sum -c -
+          jq -n '{repository:"https://dl.google.com/android/repository/repository2-1.xml",archive:"https://dl.google.com/android/repository/build-tools_r37_linux.zip",path:"build-tools;37.0.0",size:66135704,sha1:"70954e99f4c3d9d46ee70fa32624672fe7cd6ebe",apksignerJarSHA256:"2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180"}' > "$dir/SDK-BUILD-TOOLS-ARCHIVE.json"
+          python3 - "$dir" <<'PY'
+          import glob,json,pathlib,sys,xml.etree.ElementTree as ET
+          d=pathlib.Path(sys.argv[1])
+          files=glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")
+          assert files
+          counts={x:0 for x in ("tests","failures","errors","skipped")}
+          for path in files:
+              root=ET.parse(path).getroot()
+              for k in counts:counts[k]+=int(root.get(k,0))
+          assert counts["tests"]>=15 and counts["failures"]==0 and counts["errors"]==0 and counts["skipped"]==0,counts
+          (d/"UNIT-TESTS.json").write_text(json.dumps({**counts,"variant":"debug","releaseLintAndAssembly":"separate-required-tasks"},indent=2)+"\n")
+          graph=json.load(open(pathlib.Path(__import__('os').environ['KLIPS_JAVA_LICENSE_OUT'])/"JAVA-RUNTIME-GRAPH.json"))
+          assert graph['configuration']=='releaseRuntimeClasspath' and graph['publicReleaseAllowed'] is False
+          print(counts)
+          PY
+          cp "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" "$dir/RELEASE-JAVA-RUNTIME-GRAPH.json"
+          cp "$KLIPS_SELFBUILT_RUNTIME_DIR/RUNTIME-REVIEW.json" "$dir/NATIVE-PACKAGING-REVIEW.json"
+          tar --sort=name -czf "$dir/release-license-evidence.tar.gz" -C "$RUNNER_TEMP" klips-release-license -C "$GITHUB_WORKSPACE/app/build/generated/runtime-notice-assets" release
+          git archive --format=tar.gz --prefix=klips/ "$GITHUB_SHA" > "$dir/klips-exact-app-source.tar.gz"
+      - name: Fetch and verify exact corresponding native and third-party source evidence
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          refs="$RUNNER_TEMP/klips-source-part-references.txt"
+          : > "$refs"
+          while read -r rid aid size sha name dest; do
+            target="$dir/$dest"
+            if [[ "$name" == klips-arm64-corresponding-source-review.tar.gz ]]; then target="$RUNNER_TEMP/$dest"; fi
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$RUNNER_TEMP/$rid.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" --arg name "$name" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size and .name == $name)' "$RUNNER_TEMP/$rid.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 1 --max-time 120 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$target"
+            test "$(stat -c %s "$target")" = "$size"
+            printf '%s  %s\n' "$sha" "$target" | sha256sum -c -
+            printf '%s %s %s %s %s\n' "$rid" "$aid" "$size" "$sha" "$name" >> "$refs"
+          done <<'ASSETS'
+          497386817 940954426 168300455 bd41ca24db906e6e387d9df2fa7fc29765e0eaa365a813fc20c18e6fdd452236 klips-arm64-corresponding-source-review.tar.gz klips-arm64-corresponding-source-review.tar.gz
+          497386817 940954322 185502 28c01c0b76041af88337e9b8f3ee302703b6ab821a18a599a5cfdaea58c00d13 SOURCE-MANIFEST.json SOURCE-MANIFEST.json
+          497399487 941022215 5541 a1b32e7274440476299fad4368bc4cdc8e87db4728194f26f42bbac21877a9d4 GRAPHICS-JAVA-SOURCE-REVIEW.json GRAPHICS-JAVA-SOURCE-REVIEW.json
+          497399487 941022093 60778 8a7f0317bbade8149e536e98cb52afda77832746269352909d1bb8fb3b5ad8aa graphics-java-source-review.tar.gz graphics-java-source-review.tar.gz
+          ASSETS
+          # Large corresponding-source archive bytes were verified above; retain the
+          # same immutable owner draft asset, rather than upload a redundant copy.
+          cp "$refs" "$dir/SOURCE-PART-REFERENCES.txt"
+          cp "$RUNNER_TEMP/klips-018-x86-results.json" "$dir/COMBINED-X86-RESULTS.json"
+          jq -n --arg commit "$GITHUB_SHA" '{commit:$commit,unsigned:true,exactAppSourceIncluded:true,priorNativeSourceVerified:true,actualARM64RuntimeVerified:false,publicReleaseAllowed:false}' > "$dir/RESULT-STATUS.json"
+          (cd "$dir"; sha256sum * > SHA256SUMS)
+      - name: Preserve unsigned release variant and corresponding source in INTERNAL draft only
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REF" = refs/heads/feature/klips-0.1.8-combined
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          test -s "$dir/Klips-arm64-release-unsigned.apk"
+          tag="klips-018-arm64-release-audit-${GITHUB_SHA}"
+          response="$RUNNER_TEMP/draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Клипс ARM64 — закрытый неподписанный release и исходники' \
+            -f 'body=Внутренняя неподписанная release-сборка ARM64, НЕ устанавливается. Исходный комплект и фактические notices приложены для review; физическое ARM64 не проверено. НЕ ПУБЛИКОВАТЬ до проверки и постоянной подписи.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$dir"/*; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/asset.json"
+            curl --fail-with-body --silent --show-error --retry 2 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+            aid="$(jq -er .id "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+            echo "INTERNAL DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done
+          jq -e --argjson count "$(find "$dir" -maxdepth 1 -type f | wc -l)" '.draft == true and (.assets | length)==$count' "$response" >/dev/null
+          echo 'Internal unsigned release APK; actual ARM64 device runtime not verified. No public artifacts or stable signing.' >> "$GITHUB_STEP_SUMMARY"
