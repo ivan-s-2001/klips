@@ -74,6 +74,48 @@ class NotificationShareTest {
         return false
     }
 
+    @Test fun quickShareCancelNotificationStopsActiveQueue() {
+        assertTrue("Grant notification permission only in this isolated emulator run", downloadNotificationsAvailable(context))
+        assertTrue(BuildConfig.DEBUG)
+        saveConsent(context, false)
+        assertTrue(store.all().none { it.link.url == url })
+        val releaseWorker = CompletableDeferred<Unit>()
+        ClipWorker.syntheticDownload = { _, record, dir, progress ->
+            assertEquals(url, record.link.url)
+            val out = File(dir, "synthetic.mp4")
+            instr.context.assets.open("test-tone.mp4").use { input -> out.outputStream().use { input.copyTo(it) } }
+            progress(25)
+            releaseWorker.await()
+            DownloadedClip(out, false, "Локальный тест отмены", VideoTracks(true, 1, 160, 90))
+        }
+        try {
+            saveConsent(context, true)
+            sourceShare()
+            waitFor("Actual foreground progress did not appear", 35_000) {
+                store.all().any { it.link.url == url && it.state == ClipState.ACTIVE && it.progress == 25 } &&
+                    manager.activeNotifications.any { it.notification.extras.getInt("android.progress", -1) == 25 }
+            }
+            val row = store.all().single { it.link.url == url }
+            val notice = manager.activeNotifications.single { it.notification.extras.getInt("android.progress", -1) == 25 }.notification
+            val cancel = requireNotNull(notice.actions?.firstOrNull { it.title.toString() == "Отмена" }?.actionIntent)
+            // Execute the actual notification's broadcast action, not an internal cancellation shortcut.
+            cancel.send()
+            waitFor("Notification cancel did not cancel durable queue") { store.find(row.id)?.state == ClipState.CANCELED }
+            assertNull(store.find(row.id)?.uri)
+            waitFor("Canceled notification still visible") { manager.activeNotifications.none { it.notification.extras.getInt("android.progress", -1) == 25 } }
+            assertTrue(manager.activeNotifications.none { it.notification.extras.getCharSequence("android.title")?.toString() == "Видео сохранено" })
+        } finally {
+            saveConsent(context, false)
+            store.all().filter { it.link.url == url }.forEach { row ->
+                if (!row.state.terminal) ClipQueue.cancel(context, row.id)
+                row.uri?.let { cleanupTestMedia(context.contentResolver, Uri.parse(it)) }
+                store.find(row.id)?.let { if (it.state.terminal) store.forget(it.id) }
+            }
+            releaseWorker.complete(Unit)
+            ClipWorker.syntheticDownload = null
+        }
+    }
+
     @Test fun quickShareReturnsProgressDeduplicatesAndUserTapOpensChooser() {
         assertTrue("Grant notification permission only in this isolated emulator run", downloadNotificationsAvailable(context))
         assertTrue("Instrumentation fixture must NEVER run inside release", BuildConfig.DEBUG)
