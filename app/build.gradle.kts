@@ -40,12 +40,25 @@ val verifyNativeRuntime = tasks.register("verifyNativeRuntime") {
         }
     }
 }
+// Opt-in native compatibility derivative. Unmodified default build still uses exact Maven AAR.
+val ffmpeg16kAar = System.getenv("KLIPS_WEBP_16K_AAR")?.let { file(it) }
+val verifyWebp16k = tasks.register<Exec>("verifyWebp16k") {
+    dependsOn(verifyNativeRuntime)
+    onlyIf { ffmpeg16kAar != null }
+    ffmpeg16kAar?.let { inputs.file(it) }
+    doFirst {
+        val original = auditedRuntime.files.single { it.name == "ffmpeg-0.18.1.aar" }
+        commandLine("python3", rootProject.file("scripts/repack-ffmpeg-16k.py").absolutePath,
+            "--original", original.absolutePath, "--derived", requireNotNull(ffmpeg16kAar).absolutePath, "--verify-only")
+    }
+}
 val licenseDirectory = layout.buildDirectory.dir("generated/license-assets")
 val prepareLicenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
     into(licenseDirectory)
     from(rootProject.file("LICENSE")) { into("licenses") }
     from(rootProject.file("THIRD_PARTY.md")) { into("licenses") }
     from(rootProject.file("licenses")) { into("licenses") }
+    if (ffmpeg16kAar != null) from(rootProject.file("native/webp16k")) { into("licenses/webp16k") }
 }
 
 val prepareEngine = tasks.register("prepareEngine") {
@@ -96,6 +109,7 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("String", "ENGINE_SHA256", "\"$engineSha256\"")
         buildConfigField("String", "ENGINE_VERSION", "\"$engineVersion\"")
+        buildConfigField("boolean", "FFMPEG_WEBP_16K", (ffmpeg16kAar != null).toString())
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -113,7 +127,7 @@ android {
         release { isMinifyEnabled = false }
     }
 }
-tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(prepareEngine, verifyNativeRuntime, prepareLicenseAssets) }
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(prepareEngine, verifyNativeRuntime, verifyWebp16k, prepareLicenseAssets) }
 
 dependencies {
     add(auditedRuntime.name, "io.github.junkfood02.youtubedl-android:library:0.18.1@aar")
@@ -126,7 +140,13 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    if (ffmpeg16kAar != null) {
+        implementation(files(ffmpeg16kAar))
+        // Original Maven ffmpeg POM deps are also present in library 0.18.1; keep explicitly.
+        implementation("io.github.junkfood02.youtubedl-android:common:0.18.1")
+        implementation("commons-io:commons-io:2.5")
+        implementation("androidx.appcompat:appcompat:1.4.2")
+    } else implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     androidTestImplementation("androidx.test:runner:1.7.0")

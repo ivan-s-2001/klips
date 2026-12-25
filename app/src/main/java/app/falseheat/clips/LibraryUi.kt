@@ -44,7 +44,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -162,18 +161,22 @@ internal fun LibraryHome(notifications: () -> Unit) {
         bottomBar = {
             NavigationBar {
                 LibraryPage.entries.forEach { target ->
+                    if (target == LibraryPage.QUEUE) {
+                        NavigationBarItem(selected = false, onClick = { adding = true }, icon = {
+                            Surface(color = MaterialTheme.colorScheme.primary, shape = CircleShape, modifier = Modifier.size(32.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ic_plus), contentDescription = "Добавить ссылку",
+                                        tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(23.dp))
+                                }
+                            }
+                        }, label = { Text("Добавить") })
+                    }
                     NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
                         icon = { Icon(painterResource(target.icon), contentDescription = null) },
                         label = { Text(target.label) })
                 }
             }
         },
-        floatingActionButton = {
-            if (page != LibraryPage.SETTINGS) FloatingActionButton(onClick = { adding = true }, containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(22.dp)) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = "Добавить ссылку")
-            }
-        }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             when (page) {
@@ -212,7 +215,7 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = 152.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 16.dp
     ) {
@@ -378,7 +381,7 @@ private fun VideoTile(record: ClipRecord) {
 private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
     val active = records.filter { !it.state.terminal }
     val failed = records.filter { it.state in setOf(ClipState.FAILED, ClipState.CANCELED) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp, top = 6.dp),
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 6.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (active.isEmpty()) item {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp)) {

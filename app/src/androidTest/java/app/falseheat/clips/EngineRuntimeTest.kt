@@ -30,6 +30,8 @@ class EngineRuntimeTest {
 
     private suspend fun downloadFixture(dash: Boolean) {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        if (android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) == 16384L)
+            assertTrue("16-KB emulator must test the actual checked derivative", BuildConfig.FFMPEG_WEBP_16K)
         assertEquals(BuildConfig.ENGINE_VERSION, ClipEngine.runtimeVersion(context))
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val files = if (dash) assets.list("dash")!!.associate { name ->
