@@ -33,3 +33,13 @@ cancel, delete protection, player/share, settings/license, navigation.
   thumbnail, без текстового дублирования; длительность справа внизу.
   Строгий локальный URI parser + matching stored platform, неизвестный
   источник не маркируется. TalkBack читает «Источник: ...».
+
+- Поле и лист добавления имеют явное закрытие (48dp), выбор сортировки
+  применяется реальным нажатием пункта, никаких системных Back из ассетов.
+- Исправлена фактическая гонка progress foreground notification: Android
+  WorkManager является единственным владельцем, onProgress coalesced и
+  последовательные suspend setForeground; монотонный процент до 99,
+  100 только после проверки объединённого файла. Collector закрывается и
+  завершается перед MediaStore publication; cancel/errors не маскируются.
+  Android docs: https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running
+  Диагностика run51829919236 показала ACTIVE25, RUNNING, actual notification0.

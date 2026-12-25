@@ -11,6 +11,7 @@ restore() {
   adb shell settings put system font_scale 1.0 || true
 }
 trap restore EXIT
+failed=0
 for mode in default small; do
   if [[ "$mode" == small ]]; then
     adb shell am force-stop app.falseheat.clips.x86audit
@@ -22,19 +23,27 @@ for mode in default small; do
   adb shell wm size
   adb shell wm density
   adb shell settings get system font_scale
-  adb shell am instrument -w -r -e designMode "$mode" -e class app.falseheat.clips.DesignUiTest app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/omb-design-$mode.txt"
-  python3 - "$RUNNER_TEMP/omb-design-$mode.txt" <<'PY'
+  adb shell am instrument -w -r -e designMode "$mode" -e class app.falseheat.clips.DesignUiTest app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/omb-design-$mode.txt" || failed=1
+  if ! python3 - "$RUNNER_TEMP/omb-design-$mode.txt" <<'PY'
 import pathlib,sys,re
 s=pathlib.Path(sys.argv[1]).read_text(errors='replace')
 assert re.search(r'^INSTRUMENTATION_STATUS: test=galleryAndFormsInBothThemesAtActualViewport$',s,re.M),s[-3000:]
 assert re.search(r'^INSTRUMENTATION_STATUS_CODE: 0$',s,re.M) and not re.search(r'^INSTRUMENTATION_STATUS_CODE: -\d+',s,re.M),s[-3000:]
 assert re.search(r'^INSTRUMENTATION_CODE: -1$',s,re.M) and 'OK (1 test)' in s,s[-3000:]
 PY
+  then failed=1; fi
   for name in "omb-gallery-$mode-light.png" "omb-gallery-$mode-dark.png" "omb-sort-$mode.png" "omb-add-$mode.png" "omb-settings-$mode.png"; do
-    adb exec-out run-as app.falseheat.clips.x86audit cat "files/$name" > "$RUNNER_TEMP/omb-design-screens/$name"
+    target="$RUNNER_TEMP/omb-design-screens/$name"
+    adb exec-out run-as app.falseheat.clips.x86audit cat "files/$name" > "$target" 2>/dev/null || true
+    if ! python3 - "$target" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+assert p.is_file() and p.stat().st_size>10000 and p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+PY
+    then rm -f "$target"; failed=1; fi
   done
 done
-python3 - "$RUNNER_TEMP/omb-design-screens" <<'PY'
+if ! python3 - "$RUNNER_TEMP/omb-design-screens" <<'PY'
 import pathlib,sys,hashlib,struct
 files=sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
 assert len(files)==10,files
@@ -50,3 +59,5 @@ for p in files:
  seen.add(digest)
  print('REAL DESIGN SCREEN',p.name,w,h,len(b),digest)
 PY
+then failed=1; fi
+exit "$failed"

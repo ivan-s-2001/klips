@@ -22,6 +22,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -147,6 +149,14 @@ private fun ensureDownloadChannel(manager: NotificationManager) {
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки Клипс", NotificationManager.IMPORTANCE_LOW))
 }
 
+/** yt-dlp may reset the reported percentage between media streams.
+ * Show monotonic, bounded progress; only the validated merged result reaches 100.
+ */
+internal fun nextDisplayProgress(previous: Int, raw: Int, finished: Boolean = false): Int? {
+    val next = if (finished) 100 else raw.coerceIn(0, 99)
+    return next.takeIf { it > previous }
+}
+
 private fun downloadProgressNotification(context: Context, id: String, percent: Int, queued: Boolean = false): Notification {
     // Include a unique intent data URI to avoid PendingIntent identity collisions.
     val intent = Intent(context, CancelDownloadReceiver::class.java).putExtra("id", id)
@@ -154,7 +164,7 @@ private fun downloadProgressNotification(context: Context, id: String, percent: 
     val cancel = PendingIntent.getBroadcast(context, notificationId(id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
         .setContentTitle(if (queued) "Видео в очереди" else "Сохраняем видео")
-        .setContentText(if (queued) "Ожидает загрузки" else if (percent >= 100) "Объединяем видео и звук" else if (percent >= 0) "$percent%" else "Подготовка…")
+        .setContentText(if (queued) "Ожидает загрузки" else if (percent >= 100) "Сохраняем видео" else if (percent >= 0) "$percent%" else "Подготовка…")
         .setOnlyAlertOnce(true).setOngoing(true).setProgress(100, percent.coerceAtLeast(0), percent !in 0..99)
         .addAction(0, "Отмена", cancel).build()
 }
@@ -216,18 +226,46 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
                 dir.deleteRecursively()
                 check(dir.mkdirs())
             }
-            var lastPercent = -1
-            val onProgress: (Int) -> Unit = { percent ->
-                if (percent != lastPercent) {
-                    lastPercent = percent
-                    db.progress(id, percent)
-                    runCatching { manager.notify(notificationId(id), progressNotification(id, percent)) }
+            // WorkManager owns the foreground notification. Calling
+            // NotificationManager.notify on the same ID races its initial
+            // foreground update and can regress a real 25% to 0%.
+            // Conflate native callback bursts, serialize the suspend updates,
+            // and finish the collector before the media publication.
+            val downloaded = coroutineScope {
+                val updates = Channel<Int>(Channel.CONFLATED)
+                val collector = launch {
+                    for (percent in updates) {
+                        setForeground(ForegroundInfo(notificationId(id), progressNotification(id, percent),
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))
+                    }
+                }
+                val progressLock = Any()
+                var lastPercent = -1
+                var acceptUpdates = true
+                fun reportProgress(raw: Int, finished: Boolean = false) {
+                    synchronized(progressLock) {
+                        if (!acceptUpdates) return
+                        val next = nextDisplayProgress(lastPercent, raw, finished) ?: return
+                        lastPercent = next
+                        db.progress(id, next)
+                        updates.trySend(next)
+                    }
+                }
+                try {
+                    // Only debug instrumentation can substitute a locally generated fixture.
+                    val fixture = if (BuildConfig.DEBUG) syntheticDownload else null
+                    val result = if (fixture != null) fixture(ctx, initial, dir) { reportProgress(it) }
+                        else ClipEngine.download(ctx, initial, dir) { reportProgress(it) }
+                    reportProgress(100, finished = true)
+                    result
+                } finally {
+                    synchronized(progressLock) {
+                        acceptUpdates = false
+                        updates.close()
+                    }
+                    collector.join()
                 }
             }
-            // Only debug instrumentation can substitute a locally generated fixture.
-            val fixture = if (BuildConfig.DEBUG) syntheticDownload else null
-            val downloaded = if (fixture != null) fixture(ctx, initial, dir, onProgress)
-                else ClipEngine.download(ctx, initial, dir, onProgress)
             coroutineContext.ensureActive()
             val name = galleryName(initial)
             val reservation = withContext(Dispatchers.IO) { ClipGallery.reserve(resolver, name) }

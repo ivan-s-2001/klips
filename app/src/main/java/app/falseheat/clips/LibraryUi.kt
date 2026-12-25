@@ -183,7 +183,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
         ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = state,
             containerColor = Omb.colors.surface, shape = KlipsShapes.sheet) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = KlipsSpace.gutter, vertical = KlipsSpace.gap)) {
-                DownloadForm("", false, notifications) {
+                DownloadForm("", false, notifications, onClose = { adding = false }) {
                     pageName = LibraryPage.QUEUE.name
                     adding = false
                 }
