@@ -1,0 +1,2248 @@
+{
+  "deviceRuntimeVerified": false,
+  "elfCount": 146,
+  "elfInventory": {
+    "bin/ffmpeg": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavdevice.so.61",
+        "libavfilter.so.10",
+        "libavformat.so.61",
+        "libavcodec.so.61",
+        "libpostproc.so.58",
+        "libswresample.so.5",
+        "libswscale.so.8",
+        "libavutil.so.59",
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "cbcc358ab11f6237bfaa44a39f70d0b0ad9e73c9cc6fc2227776cf692da55949",
+      "size": 315808,
+      "soname": null
+    },
+    "bin/ffprobe": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavdevice.so.61",
+        "libavfilter.so.10",
+        "libavformat.so.61",
+        "libavcodec.so.61",
+        "libpostproc.so.58",
+        "libswresample.so.5",
+        "libswscale.so.8",
+        "libavutil.so.59",
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "42ebb3774441c725cbc517af9da079bad7a141fbc1cb2b8049bb3b88fdaa8a24",
+      "size": 232352,
+      "soname": null
+    },
+    "bin/python3.12": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",
+      "size": 4384,
+      "soname": null
+    },
+    "bin/qjs": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "quickjs",
+      "sha256": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc",
+      "size": 916104,
+      "soname": null
+    },
+    "lib/libandroid-glob.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "libandroid-glob",
+      "sha256": "e47405b23e40aea9bd5aad4c3cbf518065cba8ef1c4e24c8aae7fd77e10fe850",
+      "size": 10536,
+      "soname": null
+    },
+    "lib/libandroid-posix-semaphore.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "libandroid-posix-semaphore",
+      "sha256": "bee8c749ff4a87c06c4f6316a380f179f607de7d904418a20d879eea74be345e",
+      "size": 7016,
+      "soname": null
+    },
+    "lib/libandroid-support.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "libandroid-support",
+      "sha256": "739cf829511d71dafd6c67fdbb70f3f0c6048642ea2e1967790ee961fde14430",
+      "size": 20736,
+      "soname": null
+    },
+    "lib/libavcodec.so.61.19.101": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libswresample.so.5",
+        "libavutil.so.59",
+        "libm.so",
+        "liblzma.so.5",
+        "libandroid.so",
+        "libmediandk.so",
+        "libz.so.1",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "fd7fa26b3cad797b9850e7c666bc9a23863e0fa83ed8eaf8e6be78e99d0de189",
+      "size": 12891416,
+      "soname": "libavcodec.so.61"
+    },
+    "lib/libavdevice.so.61.3.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavfilter.so.10",
+        "libavformat.so.61",
+        "libavcodec.so.61",
+        "libavutil.so.59",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "28442cb324b629c50bc10f2a9d76c945ec32c42b0e4955ba67bb23452e1c6063",
+      "size": 19096,
+      "soname": "libavdevice.so.61"
+    },
+    "lib/libavfilter.so.10.4.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libswscale.so.8",
+        "libpostproc.so.58",
+        "libavformat.so.61",
+        "libavcodec.so.61",
+        "libswresample.so.5",
+        "libavutil.so.59",
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "ea6f65c5ee1004b90439bce0105b51174ee7337f926d5021cf96258d6439b4e1",
+      "size": 4282552,
+      "soname": "libavfilter.so.10"
+    },
+    "lib/libavformat.so.61.7.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavcodec.so.61",
+        "libavutil.so.59",
+        "libm.so",
+        "libbz2.so.1.0",
+        "libz.so.1",
+        "libssl.so.3",
+        "libcrypto.so.3",
+        "libandroid-glob.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "ef6006963119e5d853d3d8c99bff3cfcb7e939693bf797f1f6acc7de2fd88489",
+      "size": 2576040,
+      "soname": "libavformat.so.61"
+    },
+    "lib/libavutil.so.59.39.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libm.so",
+        "libandroid.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "2383b42a8062537b1677c4cf04b99f6fcbe5ac3bbbbd54947665075d1ffef503",
+      "size": 726840,
+      "soname": "libavutil.so.59"
+    },
+    "lib/libbz2.so.1.0.8": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "libbz2",
+      "sha256": "667055cac259f6a9404a24a6e927f410e2f41141709d27d5cce0071cbf525407",
+      "size": 50328,
+      "soname": "libbz2.so.1.0"
+    },
+    "lib/libcrypt.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libcrypto.so.3",
+        "libc.so"
+      ],
+      "package": "libcrypt",
+      "sha256": "bf078ced08880508974c8ab9d68d12d320842e422fb6ec496f5b892e5d701262",
+      "size": 17104,
+      "soname": null
+    },
+    "lib/libcrypto.so.3": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "openssl",
+      "sha256": "fa951b5a628551ede4a73549db53232262a9f9a03ec013313d75861cf27d8fad",
+      "size": 5050512,
+      "soname": "libcrypto.so.3"
+    },
+    "lib/libexpat.so.1.11.1": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "libexpat",
+      "sha256": "76f428ce6890c332ddc727084b20659564ef4b3d6abb7b5433be56a4576bedb6",
+      "size": 139992,
+      "soname": "libexpat.so.1"
+    },
+    "lib/libffi.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "libffi",
+      "sha256": "8855ba6dc12e9abf40729481a7a99aa391ac7b2e77bad4fbe0bb51cd66216c0e",
+      "size": 85912,
+      "soname": "libffi.so"
+    },
+    "lib/libgdbm.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "gdbm",
+      "sha256": "12bdbc2de6f3b671e925ed5d1ba49ede4d073ae272955539320f2c643f71e528",
+      "size": 64280,
+      "soname": "libgdbm.so"
+    },
+    "lib/libgdbm_compat.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libgdbm.so",
+        "libc.so"
+      ],
+      "package": "gdbm",
+      "sha256": "f6c80e0bb1dcdf470d64a89f114fc21a7e018a520232fd635c261843f0573b18",
+      "size": 10056,
+      "soname": "libgdbm_compat.so"
+    },
+    "lib/liblzma.so.5.8.1": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "liblzma",
+      "sha256": "e391529fe9964ae3ce5ae6da670ebff43c8fcc886d268347a80862996134d6f0",
+      "size": 159272,
+      "soname": "liblzma.so.5"
+    },
+    "lib/libncursesw.so.6.5": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "ncurses",
+      "sha256": "947e4d73a2e84b353d644daa5be2122025e5f59f4875558286eea6f19895b939",
+      "size": 383936,
+      "soname": "libncursesw.so.6"
+    },
+    "lib/libpanelw.so.6.5": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so",
+        "libncursesw.so.6"
+      ],
+      "package": "ncurses-ui-libs",
+      "sha256": "eae0b30b3fbd587156fe0c20d09288ee41c0da0ce61e95ba90f38a14c96e79d3",
+      "size": 10976,
+      "soname": "libpanelw.so.6"
+    },
+    "lib/libpostproc.so.58.3.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavutil.so.59",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "ef60cb006326a8eb0cdd32fe3e5901c51465a16e895253709e9d4d7c728e4387",
+      "size": 37552,
+      "soname": "libpostproc.so.58"
+    },
+    "lib/libpython3.12.so.1.0": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libdl.so",
+        "libc.so",
+        "libm.so"
+      ],
+      "package": "python",
+      "sha256": "d80f25e58cc7a4b78e064b27a06e9ef99a429a4f2b65596c0b3d2277737530e0",
+      "size": 6718384,
+      "soname": "libpython3.12.so.1.0"
+    },
+    "lib/libreadline.so.8.3": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libncursesw.so.6",
+        "libc.so"
+      ],
+      "package": "readline",
+      "sha256": "14acf18f2ac07d84d00bdba7645acf8274749570d9a2b8b23f451f697c89b813",
+      "size": 321952,
+      "soname": "libreadline.so.8"
+    },
+    "lib/libsqlite3.so.3.50.4": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libz.so.1",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "libsqlite",
+      "sha256": "8683753748f60f4f135c6efd28e1c708a36a3401498371aa1a8730a30cb14c51",
+      "size": 1148040,
+      "soname": null
+    },
+    "lib/libssl.so.3": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libcrypto.so.3",
+        "libc.so"
+      ],
+      "package": "openssl",
+      "sha256": "4fb936d4d41591f0aece711e78c32e51150650cd3d7827c38a65b44db6ed1f48",
+      "size": 873736,
+      "soname": "libssl.so.3"
+    },
+    "lib/libswresample.so.5.3.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavutil.so.59",
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "5269f0586f5e5c9b8ab5484ff9b29ffa1b782c635dad6152dc6d86cf3fa8487e",
+      "size": 97496,
+      "soname": "libswresample.so.5"
+    },
+    "lib/libswscale.so.8.3.100": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libavutil.so.59",
+        "libm.so",
+        "libc.so"
+      ],
+      "package": "ffmpeg",
+      "sha256": "a0f7d27a3b696e67f5a2ab8d1840b40af65883c78218dd613bc6c7329fc77cce",
+      "size": 759760,
+      "soname": "libswscale.so.8"
+    },
+    "lib/libz.so.1.3.1": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libc.so"
+      ],
+      "package": "zlib",
+      "sha256": "48e2185711efd2aaecbcef631660ad1dda03cfdfe936341e591fefcecd6cbc2d",
+      "size": 71984,
+      "soname": "libz.so.1"
+    },
+    "lib/ossl-modules/legacy.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libcrypto.so.3",
+        "libc.so"
+      ],
+      "package": "openssl",
+      "sha256": "1633affb938cec4647a1f92e00b98087989cc3a17bab2eeb99721d8269166c6c",
+      "size": 114952,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_asyncio.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "50abbdae88a26f870c8d5e8c8e0d825b192fe7222caec47a605ae66c22b2d2c4",
+      "size": 68760,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_bisect.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "7127f24057b086b68ff84805a268a127e34b495163e08701756f48b8a116ed02",
+      "size": 15728,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_blake2.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "24b847b3adddf1dda1e3f5a79494f229b0b1324789632b95f59688c30546d644",
+      "size": 39744,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_bz2.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libbz2.so.1.0",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "0cc9281ce4681b2f88495a8090dad214370d5a7c5308790ce3bef0e2508879e7",
+      "size": 19784,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_cn.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "3e1203d6e1673ab99073ab9747f4dffc1f3b2671b87f86a489a513a6808b2eb6",
+      "size": 146800,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_hk.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "38c84ae6265cc540f467d523b745809c953ac92b724c730cf2fdac6c2cf73da7",
+      "size": 155704,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_iso2022.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "1bd2297b5df053694d0afa8b5b5e2af8237304325a84102224ed2ebb8d8e154e",
+      "size": 21976,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_jp.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "a868ad3e0bb9845137d5c718b59027f4b8d01cf3d185afc66041f4dae18fd6c2",
+      "size": 262104,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_kr.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "54619837424ef8f60f4b452091ecd925a1b78ad9e914037f7feafb66fb9f9622",
+      "size": 133872,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_codecs_tw.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "4e558fb283686139e50abb9973ea2e53c88dc9342032143819ac673dafe6c286",
+      "size": 109264,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_contextvars.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "d9b60f82be27fd4cca78c2f257845275837813796811c4a116829c3a1c03dbe7",
+      "size": 5312,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_crypt.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libcrypt.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "b8e504b91f2069d9be2f9ea02365b6620afb8503933fcb33bdf76f697403e650",
+      "size": 6448,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_csv.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "95d4073137c9472e9c50082b09da6948e594ce5344d356fe7331dca4b9cfa6d4",
+      "size": 36584,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_ctypes.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libffi.so",
+        "libdl.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "3e3502b9cd6ed468b91b2377e716a20cf13bd7d1204ee74c668eab81b4ce8987",
+      "size": 131008,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_ctypes_test.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "6c507953dba20aa66a778e1a8793666c64d0495f46c0dbb5594ae3337d8aad5a",
+      "size": 24792,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_curses.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libncursesw.so.6",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "eb4160afb94f39d358f0a33e4ea0d12ea2670557a242e2a1e2c35351ce325be6",
+      "size": 128920,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_curses_panel.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpanelw.so.6",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "805b649f553252b6dcf12d29c9e9ba346c8dc4e9ed73165c93ce97f33904e1bb",
+      "size": 18432,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_datetime.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "80f565d8ba073418e4dd32bff6622548ec8ccd51d7341e956803eda098a3d5bf",
+      "size": 109320,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_dbm.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libgdbm_compat.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "dcd178b0d4dec575069ea57a7e3d544b854389cb39e81b4ad8d0b90d9537ab83",
+      "size": 16120,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_decimal.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "0b7d536e6387ad7d06071f080b747015cc2c6ce4519f7ef2c1e97b2141e182c4",
+      "size": 342536,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_elementtree.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "3c2828b851080b24ae6ae1b54bdc91a5657f6d7c03620c2487f534f56163873f",
+      "size": 73632,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_gdbm.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libgdbm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "1046ec595304fdddcf4eafc2303b000748fe96d9d932d0d2c5462caec3300bf8",
+      "size": 22216,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_hashlib.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libcrypto.so.3",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "000426da137f665fe6ac5859deae33c6f6b71c04c46c6ad8fea2c04726f61d2e",
+      "size": 53440,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_heapq.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "badeefb3684846297ef2e641869c1ecb5b47a531668c6088ccf73c00faf3785a",
+      "size": 18392,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_json.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "f7d88cf3ba5233b17b68ffaab0d0b5e2117da93cc0cbb0e62bcf9001d56111d0",
+      "size": 37672,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_lsprof.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "bd7a48ac70934d2e7cdbd5fe75ccf2470d180b2e236f5db1b0695a03de9ec673",
+      "size": 23344,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_lzma.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "liblzma.so.5",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "914b20ecbcd9eaf7ce9c3732b9c05a774aadc5a621e089fee2682ea281794f7e",
+      "size": 35064,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_md5.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "04800447bcc2ac6d282129681c828d47277e9a12a41aa8b4e2414ce1de8e47ec",
+      "size": 18104,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_multibytecodec.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "b454a969f085203835941cc755776fc65ec89c279805e8f611f1ec8650d79df0",
+      "size": 39832,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_multiprocessing.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libandroid-posix-semaphore.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "e3074f25da5535e11e61ea729a86951f6400b6faa66551ac106a4d16c8b07fc6",
+      "size": 17640,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_opcode.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "d5d2fd1bf82b4d3a0e1e2b77b66fa1a628681af9ee06d915e82a9a5f850747cb",
+      "size": 7104,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_pickle.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "a4a6e997395086f7b70c3689a38762433481be342e6c4f90df9f6fdef45dc755",
+      "size": 119720,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_posixshmem.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "964e8a1553b6b661d3d2c4dcfa9b90097fa58043e8e4c8705877ca55a51d3301",
+      "size": 9272,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_posixsubprocess.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "a1c985cd0127d1d93cba1c0e09c0827542b57e6aa011d82c03f3ce7e749a94b5",
+      "size": 18640,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_queue.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "df1bf266877734ead556db28a7b81b7d572e33079a221f964d6948a2ee86e19a",
+      "size": 15488,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_random.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "fd71aee21706c2281da4ad7dc262ebbbc32bc871f9005c821ec3205877de237d",
+      "size": 14368,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_sha1.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "11167512ece62f093191e3f8dbc9deb74f82726d2bee80bce8b768602b119cf8",
+      "size": 15736,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_sha2.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "2235248e088ec1f2018d927ab4800f5d47003eb68f5414cd7c0a1445a2419e37",
+      "size": 46496,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_sha3.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "8ea75ef09c521a4ca3defafdbd33a7ae7b4689839fec1585664aee806cfcddb4",
+      "size": 29248,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_socket.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "734dea085393f2c6d6f8f4ce72218590de8d85df18ffc491851d57dd9926ecfd",
+      "size": 100784,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_sqlite3.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libsqlite3.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "c3c1a22cb29d49198f26b400c2a7cc6f64840c08686efe9b708a0ee39d855413",
+      "size": 119936,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_ssl.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libssl.so.3",
+        "libcrypto.so.3",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "e6e4c10c627097aa152ec39e1c0996427dd868fff4d3085e558eb0ca7021681a",
+      "size": 217064,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_statistics.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "24c0b89c74b8497378e6a2f6cabae4f9bbc94597f0a350f71186f80e823af002",
+      "size": 6952,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_struct.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "b221819a4387aff62c189bd65416fb075bf0de5933b820a545f08c2a4873d413",
+      "size": 48144,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testbuffer.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "91a1a656e358af1fe3163db997870b9195f512c65533689605fea9ccbb91981c",
+      "size": 41104,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testcapi.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "d01be27d58bbf65640429783c9ddb7b80d25af94d4e77dffe92bc137e76a37de",
+      "size": 411816,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testclinic.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "b822ffae4418a8eea1992bd3900fa76b5cc7b2c9b0a79613c6569c4cfdf381f5",
+      "size": 59448,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testimportmultiple.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "a3f763ba551fb66292d1c7b3f54622b060e597cc2ed28147e0e56298c5387474",
+      "size": 4960,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testinternalcapi.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "0e0f0d7dbabdb7e0967fda8cceccbdcbcc2cd20b40b3679aed9060765b940c5f",
+      "size": 35872,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testmultiphase.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "3e3b74f9cf5e2ca0e340ffeea1728f669a663bc1d01fc6d2a9b57c95af4b521d",
+      "size": 26448,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_testsinglephase.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "449097c2e32ac4dfff5cfc7669c7dad44dc39fa1daa1e62c4d4dd8587d983f6b",
+      "size": 11464,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_xxinterpchannels.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "6d220134919c3bcb32f4b17aef09f78b390e8d93171b3b954ba93604a8432895",
+      "size": 28640,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_xxsubinterpreters.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "02c989e77573db366593031a5088fe75385184c716ac08f0abca6ff3c938d03c",
+      "size": 17656,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_xxtestfuzz.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "daeffd1b64ae110e62eb0b0d8d2f2f9d53119818d70e6b353bb595011e6a463c",
+      "size": 13032,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/_zoneinfo.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "091e16b39571c238159711398d142950fc609199803317f7784a5f2b83c11edb",
+      "size": 34112,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/array.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "d63f526eebf5e90e4b3e090f050399b6fb1a74d72b9279ac41ac62966bc022dd",
+      "size": 56912,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/audioop.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "652473011627886bb3606ec22918463793555fb78ecfc75b087bd99d549a77ca",
+      "size": 43512,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/binascii.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libz.so.1",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "8306d9fd66b816d0bbaf1bff309d2c089fc8e14beb4cff15a5dfc769ca93ade6",
+      "size": 25656,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/cmath.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "9fc1f3611a0477fcc6c9f80215cd7534bc29699b8a68e7f6baf71020a20aee24",
+      "size": 32352,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/fcntl.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "36256419c46780c0a3be2c3fb3bc74929c5cc1ab06847b46c1fc91a9dd6f2b84",
+      "size": 16024,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/grp.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "6cc8ebd2df4fa06dfba8457113c415389500ae19bbb278c36a7f394f3c5fa566",
+      "size": 11792,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/math.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libm.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "9be9f975afa294022b6cfe9bdba1b83ed1ba6bd5ecd80d12d38c072e7f44311a",
+      "size": 65448,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/mmap.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "eba09dc4c1204e8a67ba540984a15a651f00751cfdc9e29234463382df9c2e04",
+      "size": 25472,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/ossaudiodev.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "5b90fc13f97b8c1eacef5a9477a202e7654e90ec5a2d98e20e2078561df60850",
+      "size": 29840,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/pyexpat.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libexpat.so.1",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "fbd1c5d1c89cfbcf8bb695a9661a6d0323c81fa6a933250959280c6f8286649d",
+      "size": 68472,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/readline.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libreadline.so.8",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "1c9668317cb1a9869ae2c2580b1d57001d12aabcd63c1b367e0c3f083be96047",
+      "size": 31432,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/resource.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "991d7b1155d12683d2dd8489d8bf20b1495b379e662f628437f1903689aba936",
+      "size": 14040,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/select.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "2dfaea3b6a2bf6ce51e3034d96870d92f169a6206b150aa60d7238b095f23830",
+      "size": 29272,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/syslog.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "dce1f6ffce31cb1e8a06a469bbb06e64164affad837d0f6285fc5d1ef7777074",
+      "size": 12888,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/termios.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "3f2302cd290587c706be532e4642ef20fa1afca22e333e3fc37ce3b4db1349d2",
+      "size": 28072,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/unicodedata.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "ee2822f2fcdc109fb4e9821f048fb09029a561aaff11246fb73acfb726869be2",
+      "size": 1126040,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/xxlimited.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "9d8ca6528f01e5b855d3aa76dccb98b212d5134a716f678eccfbe4a97cc19ada",
+      "size": 10968,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/xxlimited_35.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "372e5389776326810d08054f4591e2f238690982158545c762e3fc49c0cf13f5",
+      "size": 10152,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/xxsubtype.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "ed7ff661638dd66aaec876ed3295136c6bee66f395169f59684c7ffb30bfcd19",
+      "size": 9984,
+      "soname": null
+    },
+    "lib/python3.12/lib-dynload/zlib.cpython-312.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libz.so.1",
+        "libpython3.12.so.1.0",
+        "libc.so"
+      ],
+      "package": "python",
+      "sha256": "dd18086fb5040f6c32cd4dc31d31cc673ccc5c0d170efbe94c1ad9d44c016eb0",
+      "size": 44224,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_ARC4.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "08583986e65b52c8da7004b4efb5010b9ed94129b923d3a23555afa69ddd6ada",
+      "size": 4560,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_Salsa20.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "a7f269eaad04834e4c26d26032ce273789c7fbd3170a3cee0d417f8ea86adad3",
+      "size": 5656,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_chacha20.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "a1fbd380fb7dcda881834214eff4a6982fb02ccbb86512219a11131c972e4dfd",
+      "size": 6016,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_pkcs1_decode.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "b2345e32c038f69df52dcabcc544d85e037ce6028e815e9a0a264156ad989776",
+      "size": 6184,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_aes.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "2af5e12721607bb57831f06e726226b0af2408fdfd74086b660409ce40f342ab",
+      "size": 23128,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_arc2.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "c0b9527916b3de81fd791245403d3aecaed38d8400796c9f9bbe96abc8e50e7d",
+      "size": 6728,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_blowfish.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "987dd2c52af573d43c46682eccd47029506a6b1e24b69f02bc69dd3a390d9332",
+      "size": 10200,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_cast.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "23620b633b234a92f018098cd5484f850f29a8953d10596ad8265f0771384c57",
+      "size": 15472,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_cbc.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "b071e1f2390b7ef345175f6415ea6f2f8bea277d23e179903ac036561b96fbc2",
+      "size": 5456,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_cfb.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "fdc026bc35e5ade99c9178c5bd12c96200d447ee0249c2887b093de464167189",
+      "size": 5744,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_ctr.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "9bbb656ca2285387e918883c258d194687af8bd61f62c2852326b26846deed9a",
+      "size": 6256,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_des.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "2ffe064061cd97c3647a7327181774bc5784ae50ed0d2c829035af61f5dbd174",
+      "size": 43976,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_des3.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "06b2d3289d1901ad75cef253b84c8d345622521ffe3ae5da4ba578731b57c061",
+      "size": 44136,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_ecb.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "adb26fd7b81bc175f9a3bfbd20f6db284f70e593d60b436a5e2a99e2bfc3431c",
+      "size": 4272,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_eksblowfish.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "d4167bcef6a5644d20153bb323c503a0ddde1b038e60587df62fa5129def5e26",
+      "size": 11128,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_ocb.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "d0aba2857d6bee39bf7fae8c797a9fc1c36c2e4f9bdd332048ab353271cfdad4",
+      "size": 7056,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Cipher/_raw_ofb.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "7aa0cbff11078be60463ce3a5f1d762d759909e4eaa325bb319c36e5699704f6",
+      "size": 5064,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_BLAKE2b.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "1a8fed6190689a8b76c3f9622645456da997059cc82d4d0a06b6604e6615d9db",
+      "size": 6632,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_BLAKE2s.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "fadfdfae1b0d7e619a468236969f313fb7e0ff8032f2ce88e518e7a03aa0069b",
+      "size": 6600,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_MD2.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "998830f7b9314a9a47a1d53fca6bd00eb925f12a2a6ef618625a48b41fb5bef4",
+      "size": 5752,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_MD4.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "993a17850fb60ba1f23e94a3bf63c34994cda49cb2577b2255c3965798daa4f6",
+      "size": 7168,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_MD5.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "8c0e8dddbb95b56282d42719d76ab3a0cf31c9b10e6b8345184a884b234b1177",
+      "size": 8880,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_RIPEMD160.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "9547265d5137856cf87fa77a7630637ee22724df1c6b5fe566132a7e47821a5d",
+      "size": 7096,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_SHA1.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "7255a36824067272d52336d0d04dea963116dec2b5b3f95333c616a142015260",
+      "size": 11120,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_SHA224.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "a9e5fc5e6644291d28abe5f44c9e732a7112afbec5ccf67eb9a3fca02f664f84",
+      "size": 12736,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_SHA256.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "cfac5bfa4aa1867ba3b38f02fdc8365a96ca306fb61256c7fc7fc23c39c2fea1",
+      "size": 12736,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_SHA384.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "ff417003172691703874b2b40b2554d7c27e16739b662da8cf46c4ea0eebd91e",
+      "size": 14928,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_SHA512.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "c3f911ca3137d8fb77b03c76c5f7e79e415872d6b8aaa4908f1e835691ca0850",
+      "size": 15072,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_ghash_portable.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "1a36bc22925ed8946bd09709c6114436f9434db607817277d8a97082e531b379",
+      "size": 5152,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_keccak.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "1c619cb50b43a52247f1c7266e12c633e0595a1801c7ba4ff14a55c9f11f3a7f",
+      "size": 7648,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Hash/_poly1305.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "b64bd811349db32ae430858e7773bba21250e15d1cd0134f02bfd30039078ed6",
+      "size": 6360,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Math/_modexp.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "8dedf0ef7bd797d3824a712a2c35f5c6894ba6dfc93cd4a4f8e4dc4bf703cd5e",
+      "size": 23400,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Protocol/_scrypt.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "407a12538f6244d7d0396936f59c72e75af599d56979318a4a6bb704d765e96d",
+      "size": 5080,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/PublicKey/_curve25519.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "797cc1bc521bf781c058f409961fb379a91695cecbc95e6fbf65097350a43187",
+      "size": 10112,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/PublicKey/_curve448.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "258c21f05ed2a6c2e39da92a7205e68f02179a2f028ebb1c4e61cf3bd8299328",
+      "size": 25440,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/PublicKey/_ec_ws.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "ed2e3254263abefdcf05e3958ca10a1201328605288eeae1cd3bdc37d02b949f",
+      "size": 681864,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/PublicKey/_ed25519.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "19358f465c75c1b0f0d48785fede246d13ec4ba9c92d932392b8b7ad16970fbd",
+      "size": 12496,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/PublicKey/_ed448.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "649f4c45e1852dbc1deee80b7b162e5a136205757db1568b09e917b1e3459925",
+      "size": 27784,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Util/_cpuid_c.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "7bd265820a2ac6ec4190106abba3cb2b3e0abaee550de0488f0551ffccdd7f05",
+      "size": 3984,
+      "soname": null
+    },
+    "lib/python3.12/site-packages/Cryptodome/Util/_strxor.abi3.so": {
+      "align": 16384,
+      "machine": "AArch64",
+      "needed": [
+        "libandroid-support.so",
+        "libpython3.12.so.1.0",
+        "libdl.so",
+        "libc.so"
+      ],
+      "package": "python-pycryptodomex",
+      "sha256": "c3807247ef878a185271fbfb3af6518e91cc3bf7a94ccd1d0f53a304d28ad6a9",
+      "size": 4016,
+      "soname": null
+    }
+  },
+  "jni": {
+    "libffmpeg.so": {
+      "sha256": "cbcc358ab11f6237bfaa44a39f70d0b0ad9e73c9cc6fc2227776cf692da55949",
+      "size": 315808
+    },
+    "libffmpeg.zip.so": {
+      "sha256": "bb454f3a9b25e9c49003324d74002bb117703f0522495721b2e760fb7aec0582",
+      "size": 10220039
+    },
+    "libffprobe.so": {
+      "sha256": "42ebb3774441c725cbc517af9da079bad7a141fbc1cb2b8049bb3b88fdaa8a24",
+      "size": 232352
+    },
+    "libpython.so": {
+      "sha256": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",
+      "size": 4384
+    },
+    "libpython.zip.so": {
+      "sha256": "17c099ea863d65039ac7046f8bd6aa0750beca3a7cfd3f15994a908eeed82175",
+      "size": 26429539
+    },
+    "libqjs.so": {
+      "sha256": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc",
+      "size": 916104
+    }
+  },
+  "missing": {},
+  "nativeProviders": [
+    "ffmpeg",
+    "gdbm",
+    "libandroid-glob",
+    "libandroid-posix-semaphore",
+    "libandroid-support",
+    "libbz2",
+    "libcrypt",
+    "libexpat",
+    "libffi",
+    "liblzma",
+    "libsqlite",
+    "ncurses",
+    "ncurses-ui-libs",
+    "openssl",
+    "python",
+    "python-pycryptodomex",
+    "quickjs",
+    "readline",
+    "zlib"
+  ],
+  "noticePaths": [
+    "libandroid-glob/share/doc/libandroid-glob/copyright",
+    "libandroid-posix-semaphore/share/doc/libandroid-posix-semaphore/copyright",
+    "libandroid-support/share/doc/libandroid-support/LICENSE.txt",
+    "libandroid-support/share/doc/libandroid-support/LICENSE.txt.1",
+    "libbz2/share/doc/libbz2/copyright",
+    "libcrypt/share/doc/libcrypt/copyright",
+    "libexpat/share/doc/libexpat/copyright",
+    "libffi/share/doc/libffi/copyright",
+    "liblzma/share/doc/liblzma/COPYING",
+    "liblzma/share/doc/liblzma/COPYING.GPLv2",
+    "liblzma/share/doc/liblzma/COPYING.GPLv3",
+    "liblzma/share/doc/liblzma/COPYING.LGPLv2.1",
+    "liblzma/share/doc/xz/COPYING",
+    "liblzma/share/doc/xz/COPYING.0BSD",
+    "liblzma/share/doc/xz/COPYING.GPLv2",
+    "ncurses/share/doc/ncurses/copyright",
+    "python-pycryptodomex/lib/python3.12/site-packages/pycryptodomex-3.23.0.dist-info/licenses/LICENSE.rst",
+    "python-pycryptodomex/share/doc/python-pycryptodomex/LICENSE.rst",
+    "python/lib/python3.12/LICENSE.txt",
+    "python/share/doc/python/LICENSE",
+    "quickjs/share/doc/quickjs/copyright",
+    "zlib/share/doc/zlib/copyright"
+  ],
+  "packages": {
+    "ca-certificates": {
+      "arch": "all",
+      "bundle": "python",
+      "depends": "",
+      "filename": "ca-certificates_1:2025.09.09_all.deb",
+      "sha256": "8c0e2e3f5ddd66088948c9123f07bd76f3967f7b75ad4ade74260ee8ef297d34",
+      "version": "1:2025.09.09"
+    },
+    "ffmpeg": {
+      "arch": "aarch64",
+      "bundle": "ffmpeg",
+      "depends": "libandroid-glob, libandroid-stub, libbz2, liblzma, openssl, zlib",
+      "filename": "ffmpeg_7.1.1-6_aarch64.deb",
+      "sha256": "fe39b9238eea413865029189954b03aebf5614dc4fd719aa617159f0d6fa7ce9",
+      "version": "7.1.1-6"
+    },
+    "gdbm": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "readline",
+      "filename": "gdbm_1.26-1_aarch64.deb",
+      "sha256": "3a5be3dda7519d8e341786d79feb95598e6e84100da1680a1cc0602e12ba1f98",
+      "version": "1.26-1"
+    },
+    "libandroid-glob": {
+      "arch": "aarch64",
+      "bundle": "glob",
+      "depends": "",
+      "filename": "libandroid-glob_0.6-3_aarch64.deb",
+      "sha256": "3ade3c0c37f269d437b7bb728512b420a7cb0e9907f7bbe2a793d8c61e7f63f6",
+      "version": "0.6-3"
+    },
+    "libandroid-posix-semaphore": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "libandroid-posix-semaphore_0.1-4_aarch64.deb",
+      "sha256": "ca7170a1db26c7f2b439458a3a1f0ba43db29101f808c8da4a376fc1c4fc922f",
+      "version": "0.1-4"
+    },
+    "libandroid-support": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "libandroid-support_29-1_aarch64.deb",
+      "sha256": "3feca67a91f614d5845318ea2586f6c6d1aa867d8e053abea720a39f5fc75007",
+      "version": "29-1"
+    },
+    "libbz2": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "libbz2_1.0.8-8_aarch64.deb",
+      "sha256": "68903c55a18dc58415e90e5ad366ea7592edd907e0e7b8cf4f4603f593c31337",
+      "version": "1.0.8-8"
+    },
+    "libcrypt": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "openssl",
+      "filename": "libcrypt_0.2-6_aarch64.deb",
+      "sha256": "25e78662044b535ef273433a347cae17ba6631010b24553e0a134c2af85edf04",
+      "version": "0.2-6"
+    },
+    "libexpat": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "libexpat_2.7.3_aarch64.deb",
+      "sha256": "ff617c72db84e51b1abb1bf723b83f1e21041a5fe4d006182037491836950e3b",
+      "version": "2.7.3"
+    },
+    "libffi": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "libffi_3.4.7-1_aarch64.deb",
+      "sha256": "7d15e88073f9581b6dc02dfcbb329fb5feee9dd99e227ad026b0db818cfa8529",
+      "version": "3.4.7-1"
+    },
+    "liblzma": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "liblzma_5.8.1-1_aarch64.deb",
+      "sha256": "51a73999b093fce84dc089ccd34f7680cd69314ad63beff2ddcd89413967b3fa",
+      "version": "5.8.1-1"
+    },
+    "libsqlite": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "zlib",
+      "filename": "libsqlite_3.50.4-1_aarch64.deb",
+      "sha256": "597f0ad782acc0f3cfde93471b5668fba3b521e7ea626232e631abeb31ee591d",
+      "version": "3.50.4-1"
+    },
+    "ncurses": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "ncurses_6.5.20240831-3_aarch64.deb",
+      "sha256": "c619f46e1f487e2a83edefb52bdfbd5ddf61638dc432ffe378b3d55dcc1338ac",
+      "version": "6.5.20240831-3"
+    },
+    "ncurses-ui-libs": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "ncurses (= 6.5.20240831-3)",
+      "filename": "ncurses-ui-libs_6.5.20240831-3_aarch64.deb",
+      "sha256": "94d24b6250e21ae2bb73d82b205d8fc6220217e78e86d929b32c11af6844bb28",
+      "version": "6.5.20240831-3"
+    },
+    "openssl": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "ca-certificates, zlib",
+      "filename": "openssl_1:3.5.2_aarch64.deb",
+      "sha256": "fa11cdd2030f4050f9af72b4a69827a48322c776527093e9ede88c70bf4c9cde",
+      "version": "1:3.5.2"
+    },
+    "python": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "gdbm, libandroid-posix-semaphore, libandroid-support, libbz2, libcrypt, libexpat, libffi, liblzma, libsqlite, ncurses, ncurses-ui-libs, openssl, readline, zlib",
+      "filename": "python_3.12.11-1_aarch64.deb",
+      "sha256": "61c22659804c4e71580bba4592e47cd631545b50eeafb8a0f32e34dec471b0d3",
+      "version": "3.12.11-1"
+    },
+    "python-pycryptodomex": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "python, python-pip",
+      "filename": "python-pycryptodomex_3.23.0-1_aarch64.deb",
+      "sha256": "da3cb379470d60cc6126806a4c243c52f0aaf478182c50a6c505eec9a2da4227",
+      "version": "3.23.0-1"
+    },
+    "quickjs": {
+      "arch": "aarch64",
+      "bundle": "ffmpeg",
+      "depends": "",
+      "filename": "quickjs_1:20250426-1_aarch64.deb",
+      "sha256": "94d4a1ebf8af077e7de2386bee0362305f499a38ed771f4e32850748e25a2f35",
+      "version": "1:20250426-1"
+    },
+    "readline": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "libandroid-support, ncurses",
+      "filename": "readline_8.3.1-1_aarch64.deb",
+      "sha256": "8184964983ac2e996af9593cdbace040487deb3dd90eac52e66d5915f0b14b45",
+      "version": "8.3.1-1"
+    },
+    "zlib": {
+      "arch": "aarch64",
+      "bundle": "python",
+      "depends": "",
+      "filename": "zlib_1.3.1-1_aarch64.deb",
+      "sha256": "4cb2cdca6b7d42715e373009a27674f0a43f08afcae2cc417cc5ce3178f41cc4",
+      "version": "1.3.1-1"
+    }
+  },
+  "publicReleaseAllowed": false,
+  "roots": 120,
+  "sourceInputs": {
+    "ffmpeg": {
+      "assetId": 940669235,
+      "recipePatchSha256": "a80bf1ef26af003e97ce5bb146a28bbe79465bfd2b6b364104f2be4e0bd2b193",
+      "releaseDraftId": 497331968,
+      "sha256": "361bfecd9ff8e978c34642c4d51e8eb471a6b092c2401d60806cdf66e04c625e",
+      "size": 11722745
+    },
+    "glob": {
+      "assetId": 940803313,
+      "recipePatchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "releaseDraftId": 497358836,
+      "sha256": "5db6d5a485f64999573e02f2fd0534d6f88567d60024c3124ce1535084a74d00",
+      "size": 24853
+    },
+    "python": {
+      "assetId": 940760327,
+      "recipePatchSha256": "d754024b3c51ce8dd48ad0ed464bb521f621864a14ec5d3a0493635660677844",
+      "releaseDraftId": 497350584,
+      "sha256": "5161e2d0f48c88b387a991b7e7e6822ee0274128c0e73ab04bd7e7d74c527675",
+      "size": 51150534
+    }
+  },
+  "status": "arm64-native-staging-only",
+  "systemLibrariesUsed": [
+    "libandroid.so",
+    "libc.so",
+    "libdl.so",
+    "libm.so",
+    "libmediandk.so"
+  ],
+  "zipEntryCounts": {
+    "ffmpeg": 25,
+    "python": 3121
+  }
+}

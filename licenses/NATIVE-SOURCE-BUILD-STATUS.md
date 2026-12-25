@@ -184,3 +184,79 @@ glob.c d9c04df55f97bdc5335c3b76224b47a2b20ccef27c73103208f8074320aba014
 glob.h ff4512c530aea288693f5be17e98c77faf7f449ea439df46164ad34aab197122
 ```
 Only this missing runtime package is rebuilt; source and resulting DEB saved in new internal draft. No other ABI/Android build, no public artifact or signer. Static ELF alignment is not runtime test.
+
+
+## Шестой запуск и финальный ARM64 staging
+
+[51793062244](https://github.com/ivan-s-2001/klips/actions/runs/51793062244), job 160118679986, commit `3fc7bc42625a53c6ccef030514c26bebf6267687`: узкий source build libandroid-glob 0.6-3 SUCCESS, только необходимая библиотека. DEB SHA `3ade3c0c37f269d437b7bb728512b420a7cb0e9907f7bbe2a793d8c61e7f63f6`. Source tar SHA `eb78190f3d71b07c8d98bfc032a63e30aec9e9a767d59abdaff834a0100033ec`. Draft id 497358836 asset 940803313 bytes 24853 SHA `5db6d5a485f64999573e02f2fd0534d6f88567d60024c3124ce1535084a74d00`, verified draft=true before/after upload. Actual asset downloaded, SHA/length matches; no public binaries.
+
+Нативный staging действительно собран локально из трёх exact internal bundles (FFmpeg+QuickJS, CPython+Cryptodome, glob), selected 20 DEB packages incl CA. `scripts/stage-arm64-runtime.py` / `licenses/arm64-runtime-inputs.json` pin exact package/input SHA and source/notice maps. Нет старых prebuilt runtime AAR, никакой host tool/glib-cross/static/Tk/Termux system stub в staging; Mutagen from pinned source checkout. Exact source-only evidence: `licenses/arm64-stage-review.json`. Две независимые локальные упаковки: 6 итоговых JNI bytes/SHA/size и весь initial runtime report идентичны; ZIP CRC проверены; независимый post-staging verifier проверил 146 exact ELFs SHA/ABI/DT_NEEDED, все PT_LOAD ≥16K, 53 safe relative symlinks, 3093 regular ZIP files. 120 roots, closure 146, 19 provider packages + CA, 0 unresolved or ambiguous libraries. Used system libs only libandroid/libc/libdl/libm/libmediandk. Static review is not device compatibility.
+```text
+ROOTS 120 CLOSURE 146 PROVIDERS ['ffmpeg', 'gdbm', 'libandroid-glob', 'libandroid-posix-semaphore', 'libandroid-support', 'libbz2', 'libcrypt', 'libexpat', 'libffi', 'liblzma', 'libsqlite', 'ncurses', 'ncurses-ui-libs', 'openssl', 'python', 'python-pycryptodomex', 'quickjs', 'readline', 'zlib'] MISSING {} SYSTEM ['libandroid.so', 'libc.so', 'libdl.so', 'libm.so', 'libmediandk.so']
+{
+  "status": "arm64-native-staging-only",
+  "roots": 120,
+  "elfCount": 146,
+  "jni": {
+    "libffmpeg.so": {
+      "size": 315808,
+      "sha256": "cbcc358ab11f6237bfaa44a39f70d0b0ad9e73c9cc6fc2227776cf692da55949"
+    },
+    "libffmpeg.zip.so": {
+      "size": 10220039,
+      "sha256": "bb454f3a9b25e9c49003324d74002bb117703f0522495721b2e760fb7aec0582"
+    },
+    "libffprobe.so": {
+      "size": 232352,
+      "sha256": "42ebb3774441c725cbc517af9da079bad7a141fbc1cb2b8049bb3b88fdaa8a24"
+    },
+    "libpython.so": {
+      "size": 4384,
+      "sha256": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901"
+    },
+    "libpython.zip.so": {
+      "size": 26429539,
+      "sha256": "17c099ea863d65039ac7046f8bd6aa0750beca3a7cfd3f15994a908eeed82175"
+    },
+    "libqjs.so": {
+      "size": 916104,
+      "sha256": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc"
+    }
+  },
+  "zipEntryCounts": {
+    "python": 3121,
+    "ffmpeg": 25
+  },
+  "systemLibrariesUsed": [
+    "libandroid.so",
+    "libc.so",
+    "libdl.so",
+    "libm.so",
+    "libmediandk.so"
+  ],
+  "publicReleaseAllowed": false
+}
+DETERMINISTIC STAGING: six file SHA/size and entire report identical
+
+```
+
+Source review: 20 selected packages + Mutagen mapped; original primary archive bundle 67/67 verified, plus newly verified wcwidth archive and Readline patch now preserved in source repo with exact SHA, three build-only terminal source archives exact hashes (not shipped). Actual license notices from DEBs and source archives committed to `licenses/arm64-runtime-notices/`; CA exact Mozilla certdata + converter + MPL2 previously preserved, ncurses-ui-libs covered by parent ncurses source and notice. Java source/notice and whole-app packaging gate remains. Do not mark SOURCE-COMPLETE or publish.
+```text
+['wcwidth-v4', 12096, '08489e00f797ffb3b71f9c1894c83e5ebe12c90a2ee0e1f9dc7c6eb29a2ff1a8', True]
+['readline-patch-001', 1846, '21f0a03106dbe697337cd25c70eb0edbaa2bdb6d595b45f83285cdd35bac84de', True]
+['rxvt-terminfo', 880148, 'aaa13fcbc149fe0f3f391f933279580f74a96fd312d6ed06b8ff03c2d46672e8', True]
+['kitty-terminfo', 12534304, '719796b6f67f81d212e80a5dcd51ba84cff54e009f32a728108f6854f00306a1', True]
+['alacritty-terminfo', 1644635, 'b814e30c6271ae23158c66e0e2377c3600bb24041fa382a36e81be564eeb2e36', True]
+
+```
+Primary notice extraction evidence:
+```text
+('ffmpeg', 11019500, [('ffmpeg-7.1.1/COPYING.LGPLv2.1', 'b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe'), ('ffmpeg-7.1.1/COPYING.GPLv2', '8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643'), ('ffmpeg-7.1.1/COPYING.LGPLv3', 'da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768'), ('ffmpeg-7.1.1/COPYING.GPLv3', '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903'), ('ffmpeg-7.1.1/LICENSE.md', 'cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2')])
+('gdbm', 1226591, [('gdbm-1.26/AUTHORS', '8cde0336b91402a25f82602d618612565ee171ecb7e7528f60a00782eba5511b'), ('gdbm-1.26/COPYING', '690d762f2e8e149ab1e2d6a409a3853b6151a2533b2382fae549a176d6bedecf')])
+('readline', 3419642, [('readline-8.3/COPYING', '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903')])
+('openssl', 53180161, [('openssl-3.5.2/AUTHORS.md', 'b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e'), ('openssl-3.5.2/LICENSE.txt', '7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a')])
+('libsqlite', 14393367, [('sqlite-src-3500400/LICENSE.md', 'a7a58d6022c090c528e3167026167b3141d682efc6a3c188b473ba59f1788fc7'), ('sqlite-src-3500400/src/sqlite.h.in', 'fa47420dea3f449c6d03f9189289b3fa3f026bbc1c982bb9589c973f16f58f16')])
+
+```
+
+Next integration: source-recompile pinned GPL wrapper without old JNI or dormant yt-dlp zipapp. Stage native-only ARM64 JNI (six files) and verify exact post-build bytes. Reuse Android app's verified pinned yt-dlp asset, hash-based extraction and relocated OpenSSL config/modules. Build isolated INTERNAL debug APK first; no public release, no stable signer. Real ARM64 runtime test on physical ARM64 device or supported host emulator with actual arm64 ABI/KVM readiness; x86_64 self-built runtime tests may verify same source behaviour but do not prove physical ARM64. 

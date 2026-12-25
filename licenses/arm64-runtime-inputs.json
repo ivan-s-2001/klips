@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 1,
+  "status": "staging-inputs-complete",
+  "abi": "arm64-v8a",
+  "termuxCommit": "8ddd9a7fc8e06330545487d81bb7591cb40f1aa6",
+  "builderDigest": "sha256:670ab362bcc1d35872370544e2df3d413fb227c9ac15bbb28caa88eb65938dd8",
+  "bundles": {
+    "python": {
+      "releaseDraftId": 497350584,
+      "assetId": 940760327,
+      "size": 51150534,
+      "sha256": "5161e2d0f48c88b387a991b7e7e6822ee0274128c0e73ab04bd7e7d74c527675",
+      "recipePatchSha256": "d754024b3c51ce8dd48ad0ed464bb521f621864a14ec5d3a0493635660677844"
+    },
+    "ffmpeg": {
+      "releaseDraftId": 497331968,
+      "assetId": 940669235,
+      "size": 11722745,
+      "sha256": "361bfecd9ff8e978c34642c4d51e8eb471a6b092c2401d60806cdf66e04c625e",
+      "recipePatchSha256": "a80bf1ef26af003e97ce5bb146a28bbe79465bfd2b6b364104f2be4e0bd2b193"
+    },
+    "glob": {
+      "releaseDraftId": 497358836,
+      "assetId": 940803313,
+      "size": 24853,
+      "sha256": "5db6d5a485f64999573e02f2fd0534d6f88567d60024c3124ce1535084a74d00",
+      "recipePatchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "packages": {
+    "ca-certificates": {
+      "bundle": "python",
+      "version": "1:2025.09.09",
+      "arch": "all",
+      "sha256": "8c0e2e3f5ddd66088948c9123f07bd76f3967f7b75ad4ade74260ee8ef297d34",
+      "filename": "ca-certificates_1:2025.09.09_all.deb",
+      "depends": ""
+    },
+    "gdbm": {
+      "bundle": "python",
+      "version": "1.26-1",
+      "arch": "aarch64",
+      "sha256": "3a5be3dda7519d8e341786d79feb95598e6e84100da1680a1cc0602e12ba1f98",
+      "filename": "gdbm_1.26-1_aarch64.deb",
+      "depends": "readline"
+    },
+    "libandroid-posix-semaphore": {
+      "bundle": "python",
+      "version": "0.1-4",
+      "arch": "aarch64",
+      "sha256": "ca7170a1db26c7f2b439458a3a1f0ba43db29101f808c8da4a376fc1c4fc922f",
+      "filename": "libandroid-posix-semaphore_0.1-4_aarch64.deb",
+      "depends": ""
+    },
+    "libandroid-support": {
+      "bundle": "python",
+      "version": "29-1",
+      "arch": "aarch64",
+      "sha256": "3feca67a91f614d5845318ea2586f6c6d1aa867d8e053abea720a39f5fc75007",
+      "filename": "libandroid-support_29-1_aarch64.deb",
+      "depends": ""
+    },
+    "libbz2": {
+      "bundle": "python",
+      "version": "1.0.8-8",
+      "arch": "aarch64",
+      "sha256": "68903c55a18dc58415e90e5ad366ea7592edd907e0e7b8cf4f4603f593c31337",
+      "filename": "libbz2_1.0.8-8_aarch64.deb",
+      "depends": ""
+    },
+    "libcrypt": {
+      "bundle": "python",
+      "version": "0.2-6",
+      "arch": "aarch64",
+      "sha256": "25e78662044b535ef273433a347cae17ba6631010b24553e0a134c2af85edf04",
+      "filename": "libcrypt_0.2-6_aarch64.deb",
+      "depends": "openssl"
+    },
+    "libexpat": {
+      "bundle": "python",
+      "version": "2.7.3",
+      "arch": "aarch64",
+      "sha256": "ff617c72db84e51b1abb1bf723b83f1e21041a5fe4d006182037491836950e3b",
+      "filename": "libexpat_2.7.3_aarch64.deb",
+      "depends": ""
+    },
+    "libffi": {
+      "bundle": "python",
+      "version": "3.4.7-1",
+      "arch": "aarch64",
+      "sha256": "7d15e88073f9581b6dc02dfcbb329fb5feee9dd99e227ad026b0db818cfa8529",
+      "filename": "libffi_3.4.7-1_aarch64.deb",
+      "depends": ""
+    },
+    "liblzma": {
+      "bundle": "python",
+      "version": "5.8.1-1",
+      "arch": "aarch64",
+      "sha256": "51a73999b093fce84dc089ccd34f7680cd69314ad63beff2ddcd89413967b3fa",
+      "filename": "liblzma_5.8.1-1_aarch64.deb",
+      "depends": ""
+    },
+    "libsqlite": {
+      "bundle": "python",
+      "version": "3.50.4-1",
+      "arch": "aarch64",
+      "sha256": "597f0ad782acc0f3cfde93471b5668fba3b521e7ea626232e631abeb31ee591d",
+      "filename": "libsqlite_3.50.4-1_aarch64.deb",
+      "depends": "zlib"
+    },
+    "ncurses-ui-libs": {
+      "bundle": "python",
+      "version": "6.5.20240831-3",
+      "arch": "aarch64",
+      "sha256": "94d24b6250e21ae2bb73d82b205d8fc6220217e78e86d929b32c11af6844bb28",
+      "filename": "ncurses-ui-libs_6.5.20240831-3_aarch64.deb",
+      "depends": "ncurses (= 6.5.20240831-3)"
+    },
+    "ncurses": {
+      "bundle": "python",
+      "version": "6.5.20240831-3",
+      "arch": "aarch64",
+      "sha256": "c619f46e1f487e2a83edefb52bdfbd5ddf61638dc432ffe378b3d55dcc1338ac",
+      "filename": "ncurses_6.5.20240831-3_aarch64.deb",
+      "depends": ""
+    },
+    "openssl": {
+      "bundle": "python",
+      "version": "1:3.5.2",
+      "arch": "aarch64",
+      "sha256": "fa11cdd2030f4050f9af72b4a69827a48322c776527093e9ede88c70bf4c9cde",
+      "filename": "openssl_1:3.5.2_aarch64.deb",
+      "depends": "ca-certificates, zlib"
+    },
+    "python-pycryptodomex": {
+      "bundle": "python",
+      "version": "3.23.0-1",
+      "arch": "aarch64",
+      "sha256": "da3cb379470d60cc6126806a4c243c52f0aaf478182c50a6c505eec9a2da4227",
+      "filename": "python-pycryptodomex_3.23.0-1_aarch64.deb",
+      "depends": "python, python-pip"
+    },
+    "python": {
+      "bundle": "python",
+      "version": "3.12.11-1",
+      "arch": "aarch64",
+      "sha256": "61c22659804c4e71580bba4592e47cd631545b50eeafb8a0f32e34dec471b0d3",
+      "filename": "python_3.12.11-1_aarch64.deb",
+      "depends": "gdbm, libandroid-posix-semaphore, libandroid-support, libbz2, libcrypt, libexpat, libffi, liblzma, libsqlite, ncurses, ncurses-ui-libs, openssl, readline, zlib"
+    },
+    "readline": {
+      "bundle": "python",
+      "version": "8.3.1-1",
+      "arch": "aarch64",
+      "sha256": "8184964983ac2e996af9593cdbace040487deb3dd90eac52e66d5915f0b14b45",
+      "filename": "readline_8.3.1-1_aarch64.deb",
+      "depends": "libandroid-support, ncurses"
+    },
+    "zlib": {
+      "bundle": "python",
+      "version": "1.3.1-1",
+      "arch": "aarch64",
+      "sha256": "4cb2cdca6b7d42715e373009a27674f0a43f08afcae2cc417cc5ce3178f41cc4",
+      "filename": "zlib_1.3.1-1_aarch64.deb",
+      "depends": ""
+    },
+    "ffmpeg": {
+      "bundle": "ffmpeg",
+      "version": "7.1.1-6",
+      "arch": "aarch64",
+      "sha256": "fe39b9238eea413865029189954b03aebf5614dc4fd719aa617159f0d6fa7ce9",
+      "filename": "ffmpeg_7.1.1-6_aarch64.deb",
+      "depends": "libandroid-glob, libandroid-stub, libbz2, liblzma, openssl, zlib"
+    },
+    "quickjs": {
+      "bundle": "ffmpeg",
+      "version": "1:20250426-1",
+      "arch": "aarch64",
+      "sha256": "94d4a1ebf8af077e7de2386bee0362305f499a38ed771f4e32850748e25a2f35",
+      "filename": "quickjs_1:20250426-1_aarch64.deb",
+      "depends": ""
+    },
+    "libandroid-glob": {
+      "bundle": "glob",
+      "version": "0.6-3",
+      "arch": "aarch64",
+      "filename": "libandroid-glob_0.6-3_aarch64.deb",
+      "sha256": "3ade3c0c37f269d437b7bb728512b420a7cb0e9907f7bbe2a793d8c61e7f63f6",
+      "depends": ""
+    }
+  },
+  "androidSystemLibraries": [
+    "libc.so",
+    "libm.so",
+    "libdl.so",
+    "liblog.so",
+    "libandroid.so",
+    "libmediandk.so",
+    "libOpenSLES.so",
+    "libnativewindow.so",
+    "libz.so"
+  ],
+  "knownMissing": [],
+  "publicReleaseAllowed": false,
+  "sourceComponents": {
+    "ca-certificates": {
+      "license": "MPL-2.0",
+      "upstreamArchives": [
+        {
+          "url": "https://curl.se/ca/cacert-2025-09-09.pem",
+          "sha256": "f290e6acaf904a4121424ca3ebdd70652780707e28e8af999221786b86bb1975"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/ca-certificates/build.sh",
+      "mozillaCertdataSha256": "0078e6bdd280fd89e1b883174387aae84b3eae2ee263416a5f8a14ee7f179ae9",
+      "mozillaSourcePath": "licenses/native-notices/mozilla-certdata-2025-09-09.txt",
+      "notice": "licenses/native-notices/MPL-2.0.txt"
+    },
+    "gdbm": {
+      "license": "GPL-3.0",
+      "upstreamArchives": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/gdbm/gdbm-1.26.tar.gz",
+          "sha256": "6a24504a14de4a744103dcb936be976df6fbe88ccff26065e54c1c47946f4a5e"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/gdbm/build.sh"
+    },
+    "libandroid-posix-semaphore": {
+      "recipe": "https://github.com/termux/termux-packages/tree/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libandroid-posix-semaphore",
+      "sourceInPinnedTree": true,
+      "license": "MIT"
+    },
+    "libandroid-support": {
+      "license": "Apache-2.0, MIT",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/termux/libandroid-support/archive/v29.tar.gz",
+          "sha256": "8f74ce0f9cf70ec29f548696c248cac0ba560a2d8916a0fe1cf9316d5f167a80"
+        },
+        {
+          "url": "https://github.com/termux/wcwidth/archive/v4.tar.gz",
+          "sha256": "08489e00f797ffb3b71f9c1894c83e5ebe12c90a2ee0e1f9dc7c6eb29a2ff1a8",
+          "preserved": "licenses/rebuild-inputs/wcwidth-v4.tar.gz"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libandroid-support/build.sh"
+    },
+    "libbz2": {
+      "license": "bzip2 license (BSD-style)",
+      "upstreamArchives": [
+        {
+          "url": "https://fossies.org/linux/misc/bzip2-1.0.8.tar.xz",
+          "sha256": "47fd74b2ff83effad0ddf62074e6fad1f6b4a77a96e121ab421c20a216371a1f"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libbz2/build.sh"
+    },
+    "libcrypt": {
+      "recipe": "https://github.com/termux/termux-packages/tree/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libcrypt",
+      "sourceInPinnedTree": true,
+      "license": "BSD-2-Clause"
+    },
+    "libexpat": {
+      "license": "MIT",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/libexpat/libexpat/releases/download/R_2_7_3/expat-2.7.3.tar.bz2",
+          "sha256": "59c31441fec9a66205307749eccfee551055f2d792f329f18d97099e919a3b2f"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libexpat/build.sh"
+    },
+    "libffi": {
+      "license": "MIT",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz",
+          "sha256": "138607dee268bdecf374adf9144c00e839e38541f75f24a1fcf18b78fda48b2d"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libffi/build.sh"
+    },
+    "liblzma": {
+      "license": "LGPL-2.1, GPL-2.0, GPL-3.0",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/tukaani-project/xz/releases/download/v5.8.1/xz-5.8.1.tar.xz",
+          "sha256": "0b54f79df85912504de0b14aec7971e3f964491af1812d83447005807513cd9e"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/liblzma/build.sh"
+    },
+    "libsqlite": {
+      "license": "Public Domain",
+      "upstreamArchives": [
+        {
+          "url": "https://www.sqlite.org/2025/sqlite-src-3500400.zip",
+          "sha256": "b7b4dc060f36053902fb65b344bbbed592e64b2291a26ac06fe77eec097850e9"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libsqlite/build.sh"
+    },
+    "ncurses-ui-libs": {
+      "license": "MIT (X11-style)",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/ThomasDickey/ncurses-snapshots/archive/a480458efb0662531287f0c75116c0e91fe235cb.tar.gz",
+          "sha256": "ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/ncurses/build.sh",
+      "buildOnlyArchives": [
+        {
+          "url": "https://dist.schmorp.de/rxvt-unicode/Attic/rxvt-unicode-9.31.tar.bz2",
+          "sha256": "aaa13fcbc149fe0f3f391f933279580f74a96fd312d6ed06b8ff03c2d46672e8",
+          "verified": true
+        },
+        {
+          "url": "https://github.com/kovidgoyal/kitty/releases/download/v0.42.2/kitty-0.42.2.tar.xz",
+          "sha256": "719796b6f67f81d212e80a5dcd51ba84cff54e009f32a728108f6854f00306a1",
+          "verified": true
+        },
+        {
+          "url": "https://github.com/alacritty/alacritty/archive/refs/tags/v0.15.1.tar.gz",
+          "sha256": "b814e30c6271ae23158c66e0e2377c3600bb24041fa382a36e81be564eeb2e36",
+          "verified": true
+        }
+      ],
+      "subpackage": "ncurses-ui-libs",
+      "sourceSharedWith": "ncurses"
+    },
+    "ncurses": {
+      "license": "MIT (X11-style)",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/ThomasDickey/ncurses-snapshots/archive/a480458efb0662531287f0c75116c0e91fe235cb.tar.gz",
+          "sha256": "ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/ncurses/build.sh",
+      "buildOnlyArchives": [
+        {
+          "url": "https://dist.schmorp.de/rxvt-unicode/Attic/rxvt-unicode-9.31.tar.bz2",
+          "sha256": "aaa13fcbc149fe0f3f391f933279580f74a96fd312d6ed06b8ff03c2d46672e8",
+          "verified": true
+        },
+        {
+          "url": "https://github.com/kovidgoyal/kitty/releases/download/v0.42.2/kitty-0.42.2.tar.xz",
+          "sha256": "719796b6f67f81d212e80a5dcd51ba84cff54e009f32a728108f6854f00306a1",
+          "verified": true
+        },
+        {
+          "url": "https://github.com/alacritty/alacritty/archive/refs/tags/v0.15.1.tar.gz",
+          "sha256": "b814e30c6271ae23158c66e0e2377c3600bb24041fa382a36e81be564eeb2e36",
+          "verified": true
+        }
+      ]
+    },
+    "openssl": {
+      "license": "Apache-2.0",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.2/openssl-3.5.2.tar.gz",
+          "sha256": "c53a47e5e441c930c3928cf7bf6fb00e5d129b630e0aa873b08258656e7345ec"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/openssl/build.sh"
+    },
+    "python-pycryptodomex": {
+      "license": "BSD-2-Clause and public domain",
+      "recipe": "https://github.com/termux/termux-packages/tree/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/python-pycryptodomex",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/Legrandin/pycryptodome/archive/refs/tags/v3.23.0x.tar.gz",
+          "sha256": "d3e12d349f62a8c3bd2e7056e2eea925abcfcdd9e2b07bff091bcc05837ac869",
+          "preservedInRun": 51780329061
+        }
+      ],
+      "upstreamCommit": "38ce5293685dea957f4e7a77451351299a6ac0c2"
+    },
+    "python": {
+      "license": "PSF-2.0 (Termux metadata: custom, file LICENSE)",
+      "upstreamArchives": [
+        {
+          "url": "https://www.python.org/ftp/python/3.12.11/Python-3.12.11.tar.xz",
+          "sha256": "c30bb24b7f1e9a19b11b55a546434f74e739bb4c271a3e3a80ff4380d49f7adb"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/python/build.sh"
+    },
+    "readline": {
+      "license": "GPL-3.0",
+      "upstreamArchives": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/readline/readline-8.3.tar.gz",
+          "sha256": "fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc"
+        },
+        {
+          "url": "https://mirrors.kernel.org/gnu/readline/readline-8.3-patches/readline83-001",
+          "sha256": "21f0a03106dbe697337cd25c70eb0edbaa2bdb6d595b45f83285cdd35bac84de",
+          "preserved": "licenses/rebuild-inputs/readline83-001.patch"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/readline/build.sh"
+    },
+    "zlib": {
+      "license": "ZLIB",
+      "upstreamArchives": [
+        {
+          "url": "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.xz",
+          "sha256": "38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/zlib/build.sh"
+    },
+    "ffmpeg": {
+      "license": "GPL-3.0",
+      "upstreamArchives": [
+        {
+          "url": "https://www.ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz",
+          "sha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/ffmpeg/build.sh"
+    },
+    "quickjs": {
+      "license": "MIT",
+      "upstreamArchives": [
+        {
+          "url": "https://bellard.org/quickjs/quickjs-2025-04-26.tar.xz",
+          "sha256": "2f20074c25166ef6f781f381c50d57b502cb85d470d639abccebbef7954c83bf"
+        }
+      ],
+      "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/quickjs/build.sh"
+    },
+    "libandroid-glob": {
+      "license": "BSD-3-Clause",
+      "sourceInPinnedTree": true,
+      "recipe": "https://github.com/termux/termux-packages/tree/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libandroid-glob",
+      "tree": "2492d7d80a52d5f93c38a2ceb0d3be5a133a509e",
+      "sourceTarSha256": "eb78190f3d71b07c8d98bfc032a63e30aec9e9a767d59abdaff834a0100033ec"
+    },
+    "mutagen": {
+      "license": "GPL-2.0-or-later",
+      "repository": "https://github.com/quodlibet/mutagen",
+      "commit": "e38a475b4e00e248e04c50901d75b526464550d3",
+      "notice": "licenses/arm64-runtime-notices/packages/mutagen/COPYING"
+    }
+  },
+  "sourceNoticeFiles": [
+    {
+      "path": "licenses/arm64-runtime-notices/ffmpeg/COPYING.LGPLv2.1",
+      "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+      "sourceArchiveSha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/ffmpeg/COPYING.GPLv2",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "sourceArchiveSha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/ffmpeg/COPYING.LGPLv3",
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+      "sourceArchiveSha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/ffmpeg/COPYING.GPLv3",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "sourceArchiveSha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/ffmpeg/LICENSE.md",
+      "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2",
+      "sourceArchiveSha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/gdbm/AUTHORS",
+      "sha256": "8cde0336b91402a25f82602d618612565ee171ecb7e7528f60a00782eba5511b",
+      "sourceArchiveSha256": "6a24504a14de4a744103dcb936be976df6fbe88ccff26065e54c1c47946f4a5e"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/gdbm/COPYING",
+      "sha256": "690d762f2e8e149ab1e2d6a409a3853b6151a2533b2382fae549a176d6bedecf",
+      "sourceArchiveSha256": "6a24504a14de4a744103dcb936be976df6fbe88ccff26065e54c1c47946f4a5e"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/readline/COPYING",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "sourceArchiveSha256": "fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/openssl/AUTHORS.md",
+      "sha256": "b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e",
+      "sourceArchiveSha256": "c53a47e5e441c930c3928cf7bf6fb00e5d129b630e0aa873b08258656e7345ec"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/openssl/LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "sourceArchiveSha256": "c53a47e5e441c930c3928cf7bf6fb00e5d129b630e0aa873b08258656e7345ec"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/libsqlite/LICENSE.md",
+      "sha256": "a7a58d6022c090c528e3167026167b3141d682efc6a3c188b473ba59f1788fc7",
+      "sourceArchiveSha256": "b7b4dc060f36053902fb65b344bbbed592e64b2291a26ac06fe77eec097850e9"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libandroid-glob/share/doc/libandroid-glob/copyright",
+      "sha256": "5bc2d38d50f282548a27f7dd8b3ac8f3ac696ba501aaacd2bba821b15b018dac"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libandroid-posix-semaphore/share/doc/libandroid-posix-semaphore/copyright",
+      "sha256": "e239ef69c9c4eead9406bdc6a34f2bd1220c3dcd3b17c8377cb2fb73fdaf0d38"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libandroid-support/share/doc/libandroid-support/LICENSE.txt",
+      "sha256": "76fc4416b6b20b4223bee8cc5b1ab41e1066a55ee23454f857c74bfbd9c3c2d5"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libandroid-support/share/doc/libandroid-support/LICENSE.txt.1",
+      "sha256": "80786a6b45d7dc1a4e604c85f779af6b1069bf900eda37684045463d81627314"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libbz2/share/doc/libbz2/copyright",
+      "sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libcrypt/share/doc/libcrypt/copyright",
+      "sha256": "311ad021879eeb7713e27e8d894950068689feafc198a236a95c2494710e3a1a"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libexpat/share/doc/libexpat/copyright",
+      "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/libffi/share/doc/libffi/copyright",
+      "sha256": "67894089811f93fca47a76f85e017da6f8582d4ba0905963c6e0f1ad6df7a195"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/liblzma/COPYING",
+      "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/liblzma/COPYING.GPLv2",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/liblzma/COPYING.GPLv3",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/liblzma/COPYING.LGPLv2.1",
+      "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/xz/COPYING",
+      "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/xz/COPYING.0BSD",
+      "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/liblzma/share/doc/xz/COPYING.GPLv2",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/mutagen/COPYING",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/ncurses/share/doc/ncurses/copyright",
+      "sha256": "b2feb54f39529abe226f709a292584fde48a2e5721559fee417d2cdd51cb7cc1"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/python/lib/python3.12/LICENSE.txt",
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/python/share/doc/python/LICENSE",
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/python-pycryptodomex/lib/python3.12/site-packages/pycryptodomex-3.23.0.dist-info/licenses/LICENSE.rst",
+      "sha256": "4e04660d77c1c64e89d79537919fb8240fa21484a7e3db29f358b2c7f84ea073"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/python-pycryptodomex/share/doc/python-pycryptodomex/LICENSE.rst",
+      "sha256": "4e04660d77c1c64e89d79537919fb8240fa21484a7e3db29f358b2c7f84ea073"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/quickjs/share/doc/quickjs/copyright",
+      "sha256": "598fd7fc928e4350abce36e337ba5a1346923c5c692f5be92c3d8e29ddd7c18d"
+    },
+    {
+      "path": "licenses/arm64-runtime-notices/packages/zlib/share/doc/zlib/copyright",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    }
+  ],
+  "sourceCoverageStatus": "source provenance mapped for selected native runtime, 67 archived original source inputs and supplemental exact archives verified; Java/complete app artifact/source and final distribution review still open"
+}
