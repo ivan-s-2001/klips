@@ -308,7 +308,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class,ExperimentalMaterial3Api::class)
 @Composable
 private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort,
     filter: GalleryFilter, gridMode: GalleryGridMode, gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
@@ -321,11 +321,14 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     val visible = remember(records, query, sort, filter) { filteredGalleryFeed(records, query, sort, filter) }
     val sections = remember(visible, sort) { gallerySections(visible, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
+    var dateLevel by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope=rememberCoroutineScope()
+    Column(Modifier.fillMaxSize()) {
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = if (gridMode == GalleryGridMode.COMPACT) 105.dp
             else if (LocalDensity.current.fontScale >= 1.3f) 188.dp else 152.dp),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp),
         verticalItemSpacing = if (gridMode == GalleryGridMode.COMPACT) 4.dp else 8.dp
@@ -349,6 +352,44 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             }
         }
     }
+    if(visible.isNotEmpty()&&sort!=VideoSort.TITLE) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,
+            verticalAlignment=Alignment.CenterVertically) {
+            TimelineLevel.entries.reversed().forEach { level ->
+                TextButton(onClick={
+                    if(level==TimelineLevel.ALL)scope.launch{gridState.animateScrollToItem(0)}
+                    else dateLevel=level.name
+                }){Text(level.label,style=Omb.text.rowSub,color=if(level==TimelineLevel.ALL)Omb.colors.primary else Omb.colors.textSecondary)}
+            }
+        }
+    }
+    }
+    val chosenLevel=dateLevel?.let{runCatching{TimelineLevel.valueOf(it)}.getOrNull()}
+    if(chosenLevel!=null) {
+        val periods=remember(visible,chosenLevel){timelinePeriods(visible,chosenLevel,timestamp={it.activityAt})}
+        val sheet=rememberModalBottomSheetState(skipPartiallyExpanded=true)
+        ModalBottomSheet(onDismissRequest={dateLevel=null},sheetState=sheet,containerColor=Omb.colors.surface,shape=KlipsShapes.sheet) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
+                KlipsSheetHeader(if(chosenLevel==TimelineLevel.YEARS)"Перейти к году" else "Перейти к месяцу"){dateLevel=null}
+                LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false),contentPadding=PaddingValues(bottom=20.dp)) {
+                    items(periods,key={it.key}){period->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            dateLevel=null
+                            val index=galleryAnchorIndex(sections,period.anchorId)
+                            if(index!=null)scope.launch{
+                                val extra=(if(updater.candidate!=null)1 else 0)+(if(pendingShare!=null)1 else 0)
+                                gridState.scrollToItem(index+extra)
+                            }
+                        }.padding(vertical=16.dp,horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Text(period.label,modifier=Modifier.weight(1f),style=Omb.text.cardTitle)
+                            Text(period.records.size.toString(),style=Omb.text.rowSub,color=Omb.colors.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 @Composable
