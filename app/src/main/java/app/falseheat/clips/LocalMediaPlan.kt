@@ -91,7 +91,7 @@ internal fun localMediaPlan(platform:ClipPlatform,quality:Quality,info:JSONObjec
     fun validHeight(f:LocalMediaFormat)=quality.resolution?.let{f.height==0||f.height<=it}?:true
     val videoOrder=compareBy<LocalMediaFormat>{it.height}.thenBy{it.fps}.thenBy{it.bitrate}
     val progressive=usable.filter{it.container=="mp4"&&it.video&&it.audio&&validHeight(it)&&compatibleVideo(it.videoCodec)&&compatibleAudio(it.audioCodec)}.maxWithOrNull(videoOrder)
-    val audio=usable.filter{it.container in setOf("m4a","mp4","aac")&&!it.video&&it.audio&&compatibleAudio(it.audioCodec)}.sortedByDescending{it.bitrate}
+    val audio=usable.filter{it.container in setOf("m4a","mp4")&&!it.video&&it.audio&&compatibleAudio(it.audioCodec)}.sortedByDescending{it.bitrate}
     val separate=usable.filter{it.container=="mp4"&&it.video&&!it.audio&&validHeight(it)&&compatibleVideo(it.videoCodec)}
         .sortedWith(videoOrder.reversed()).firstNotNullOfOrNull{v->
             audio.firstOrNull{a->(v.size?:0)+(a.size?:0)<=LOCAL_MEDIA_LIMIT}?.let{a->LocalMediaPlan.Separate(v,a)}

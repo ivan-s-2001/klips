@@ -119,6 +119,45 @@ object YoutubeDL {
         }
     }
 
+
+    /** Fixed local MP4 remux. No shell, no remote protocol, no caller-supplied
+     * FFmpeg options. The only input/output paths are sibling controlled cache files. */
+    @Throws(YoutubeDLException::class,InterruptedException::class,CanceledException::class)
+    fun muxLocalMp4(video:File,audio:File,out:File,processId:String) {
+        check(initialized)
+        require(runCatching{java.util.UUID.fromString(processId).toString()==processId}.getOrDefault(false))
+        val root=tempDir.canonicalFile
+        val directory=out.canonicalFile.parentFile?:throw YoutubeDLException("Invalid local output")
+        require(directory.path.startsWith(root.path+File.separator)&&directory!=root)
+        require(video.canonicalFile.parentFile==directory&&audio.canonicalFile.parentFile==directory)
+        require(video.isFile&&audio.isFile&&video.length()>0&&audio.length()>0&&!out.exists())
+        val command=listOf(ffmpegPath.absolutePath,"-nostdin","-hide_banner","-loglevel","error","-n",
+            "-protocol_whitelist","file,pipe","-f","mov","-i",video.canonicalPath,
+            "-protocol_whitelist","file,pipe","-f","mov","-i",audio.canonicalPath,
+            "-map","0:v:0","-map","1:a:0","-c","copy","-movflags","+faststart","-f","mp4",out.canonicalPath)
+        val builder=ProcessBuilder(command).redirectErrorStream(true)
+        builder.environment()["LD_LIBRARY_PATH"]=libraryPath
+        builder.environment()["TMPDIR"]=tempDir.absolutePath
+        val process=try{builder.start()}catch(e:IOException){throw YoutubeDLException(e)}
+        if(idProcessMap.putIfAbsent(processId,process)!=null){process.destroyForcibly();throw YoutubeDLException("Process ID already exists")}
+        try{
+            // Drain the fixed low-volume FFmpeg diagnostics without retaining
+            // command/metadata or arbitrary messages in application history.
+            process.inputStream.use{input->
+                val buffer=ByteArray(4096)
+                while(input.read(buffer)>=0){
+                    if(Thread.currentThread().isInterrupted)throw InterruptedException()
+                }
+            }
+            val code=process.waitFor()
+            if(idProcessMap[processId]!==process)throw CanceledException()
+            if(code!=0||!out.isFile||out.length()<=0)throw YoutubeDLException("Local MP4 merge failed")
+        }finally{
+            idProcessMap.remove(processId,process)
+            if(process.isAlive)process.destroyForcibly()
+        }
+    }
+
     const val baseName = "youtubedl-android"
     const val ytdlpDirName = "yt-dlp"
     const val ytdlpBin = "yt-dlp"
