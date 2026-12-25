@@ -37,8 +37,8 @@ jobs:
           export COMBINED_X86=66c2b42861936ed253beef08e80a476b01d29e07
           export FOCUS_RUN=51857056404
           export COMBINED_RUN=51858329294
-          export PLAYER_FOCUS_RUN=51861448492
-          export PLAYER_FOCUS_X86=ff797225308124b0fa36c38efbac23f37432729b
+          export PLAYER_FOCUS_RUN=51862560477
+          export PLAYER_FOCUS_X86=7991482ca1c679998a9e1aab9176a84d0f190fba
           git fetch --no-tags --depth=1 origin "$prior_prod" "$focus_prod" "$combined_baseline" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86"
           for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$combined_baseline $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $GITHUB_SHA";do
             read -r source tested <<< "$pair"
