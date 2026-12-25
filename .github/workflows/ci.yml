@@ -6,10 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,29 +30,6 @@ jobs:
       - run: python3 scripts/check_manifest.py
       - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - run: python3 scripts/test_local_engine.py app/build/generated/engine/yt-dlp
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Klips-debug-candidate
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-  emulator:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
-        with:
-          packages: platform-tools
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
-        with:
-          cache-read-only: true
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -64,8 +44,26 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Отчёт тестирования
         if: always()
-        with:
-          name: Android-emulator-tests
-          path: app/build/reports/androidTests/connected/
+        run: |
+          find app/build/outputs/androidTest-results/connected -name 'TEST-*.xml' -exec grep -oE '<testsuite[^>]+>' {} \; || true
+      - name: Закрытый черновик для проверки владельцем
+        if: success() && github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
+          mkdir -p "$RUNNER_TEMP/klips-candidate"
+          apk="$RUNNER_TEMP/klips-candidate/Klips-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          bt="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$bt" verify --print-certs "$apk"
+          (cd "$RUNNER_TEMP/klips-candidate"; sha256sum Klips-debug.apk > SHA256SUMS)
+          tag="candidate-$GITHUB_SHA"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "Клипс — закрытая тестовая сборка" --notes "Тестовый APK, не стабильный релиз и не канал автообновления. Исходники: $GITHUB_SHA. Для публичного распространения требуется завершить проверку соответствующих исходников и лицензий; см. licenses/native-sources.json."
+          fi
+          [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$apk" "$RUNNER_TEMP/klips-candidate/SHA256SUMS" licenses/native-sources.json THIRD_PARTY.md
