@@ -30,16 +30,17 @@ jobs:
           set -euo pipefail
           prior_prod=e9443809fac49810e2d6d09d5632e992694335a7
           focus_prod=572399a6d37b5f2d18da6fa4d987e61b3e1fb4aa
-          final_prod=1c4c769227f7f5aed6a662fa1fbfc69d8c7fc3e1
+          combined_baseline=1c4c769227f7f5aed6a662fa1fbfc69d8c7fc3e1
+          final_prod=2d17cf9f4a11e49393861f6b328392fa0b4fa160
           export PRIOR_X86=96e6f92ebb2fdb40d1764578737be9d6e5359c1a
           export FOCUSED_X86=bcda90fa37bedfbfceeb451ed307c37440520045
           export COMBINED_X86=66c2b42861936ed253beef08e80a476b01d29e07
           export FOCUS_RUN=51857056404
           export COMBINED_RUN=51858329294
-          export PLAYER_FOCUS_RUN=51860304656
-          export PLAYER_FOCUS_X86=302c339f5991d21d821cf9c1cf77b7864c1a87d6
-          git fetch --no-tags --depth=1 origin "$prior_prod" "$focus_prod" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86"
-          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$final_prod $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $GITHUB_SHA";do
+          export PLAYER_FOCUS_RUN=51861448492
+          export PLAYER_FOCUS_X86=ff797225308124b0fa36c38efbac23f37432729b
+          git fetch --no-tags --depth=1 origin "$prior_prod" "$focus_prod" "$combined_baseline" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86"
+          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$combined_baseline $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $GITHUB_SHA";do
             read -r source tested <<< "$pair"
             git diff --exit-code "$source" "$tested" -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
           done
@@ -60,7 +61,7 @@ jobs:
           app/src/main/res/drawable/ic_player_volume.xml
           FILES
           diff -u "$RUNNER_TEMP/scoped-combined-diff.txt" "$RUNNER_TEMP/actual-combined-diff.txt"
-          python3 scripts/check-combined-018-scope.py "$prior_prod" "$focus_prod" "$final_prod"
+          python3 scripts/check-combined-018-scope.py "$prior_prod" "$focus_prod" "$final_prod" "$combined_baseline"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/51855159288" | jq -e --arg sha "$PRIOR_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FOCUS_RUN" | jq -e --arg sha "$FOCUSED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMBINED_RUN" | jq -e --arg sha "$COMBINED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
