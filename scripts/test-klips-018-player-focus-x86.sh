@@ -57,7 +57,7 @@ run_case() {
   [[ "$label" == auto-* || "$label" == notification-* || "$label" == queue-local-route || "$label" == local-engine-* ]] && grant=yes
   if ! fresh "$grant"; then echo "Fresh install failed: $label"; failed=1; return; fi
   adb shell am instrument -w -r -e designMode "$mode" -e class "app.falseheat.clips.$klass#$method" app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/$label.txt" || failed=1
-  adb logcat -d -s KlipsControls:I | tail -30 > "$dir/$label-gesture.txt" || failed=1
+  adb logcat -d -s KlipsControls:I KlipsPlayer:W MediaPlayer:W VideoView:W | tail -100 > "$dir/$label-gesture.txt" || failed=1
   cat "$dir/$label-gesture.txt"
   if verify_case "$dir/$label.txt" "$method"; then echo "ACTUAL FEATURE PASS $label"; else failed=1; fi
   for extra in "reels-controls-$mode-find-failure.png" "reels-controls-$mode-failure.png"; do

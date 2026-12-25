@@ -81,8 +81,11 @@ class PlayerActivity : ComponentActivity() {
     private var selectedId by mutableStateOf<String?>(null)
     private var savedPosition = 0
     private var userPaused by mutableStateOf(false)
-    private var resumed = false
+    private var resumed by mutableStateOf(false)
     private var playbackError by mutableStateOf(false)
+    private var decoderRecoveryPending by mutableStateOf(false)
+    private var decoderRetryUsed = false
+    private var decoderErrorCode: String? = null
     private var playbackSpeed by mutableFloatStateOf(1f)
     private var muted by mutableStateOf(false)
     private var boosted by mutableStateOf(false)
@@ -93,7 +96,7 @@ class PlayerActivity : ComponentActivity() {
     internal val activeVideoView: VideoView? get() = videoView
     internal val actualPlaybackSpeed: Float? get() = runCatching { preparedPlayer?.playbackParams?.speed }.getOrNull()
     internal val appliedMuteForTest: Boolean? get() = appliedMute
-    internal fun playbackStateForTest(): String = "selected=$selectedId, resumed=$resumed, paused=$userPaused, error=$playbackError, view=${videoView!=null}, playing=${videoView?.isPlaying}, position=${videoView?.currentPosition}, duration=${videoView?.duration}, speed=$actualPlaybackSpeed, preferred=$playbackSpeed, boost=$boosted, mute=$appliedMute, size=${videoView?.width}x${videoView?.height}"
+    internal fun playbackStateForTest(): String = "selected=$selectedId, resumed=$resumed, paused=$userPaused, error=$playbackError, decoderError=$decoderErrorCode, retryPending=$decoderRecoveryPending, retryUsed=$decoderRetryUsed, view=${videoView!=null}, playing=${videoView?.isPlaying}, position=${videoView?.currentPosition}, duration=${videoView?.duration}, speed=$actualPlaybackSpeed, preferred=$playbackSpeed, boost=$boosted, mute=$appliedMute, size=${videoView?.width}x${videoView?.height}"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -296,6 +299,9 @@ class PlayerActivity : ComponentActivity() {
                     savedPosition = 0
                     userPaused = false
                     playbackError = false
+                    decoderRecoveryPending = false
+                    decoderRetryUsed = false
+                    decoderErrorCode = null
                     positionMs = 0
                     durationMs = 0
                     tapFeedback = null
@@ -311,6 +317,20 @@ class PlayerActivity : ComponentActivity() {
                 durationMs = view?.duration?.coerceAtLeast(0) ?: 0
                 positionMs = displayedPosition().coerceIn(0, durationMs)
                 delay(200)
+            }
+        }
+        // VideoView error callback may occur while the native decoder is tearing
+        // down after a page swap. Let Compose remove/release that view first,
+        // then allow at most one recovery for the same selected clip.
+        LaunchedEffect(selectedId,decoderRecoveryPending,resumed) {
+            if(decoderRecoveryPending && resumed) {
+                val retryId=selectedId
+                delay(400)
+                if(retryId!=null && selectedId==retryId && decoderRecoveryPending && resumed) {
+                    decoderRecoveryPending=false
+                    if(videoView==null) playbackError=false
+                    else android.util.Log.w("KlipsPlayer","Decoder recovery skipped: previous view still owned")
+                }
             }
         }
         LaunchedEffect(tapSequence) { if(tapFeedback != null) { delay(650); tapFeedback = null } }
@@ -343,6 +363,18 @@ class PlayerActivity : ComponentActivity() {
             // not a rail that would cover the title or timeline.
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val shortWindow = maxHeight < 420.dp || maxWidth > maxHeight
+                if (playbackError) Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally) {
+                    if(decoderRecoveryPending) Text("Повторное открытие видео…",color=Color.White,style=Omb.text.body)
+                    else {
+                        Text("Видео не удалось открыть",color=Color.White,style=Omb.text.body)
+                        TextButton(onClick={
+                            if(videoView==null && selectedId==row.id) {
+                                decoderRetryUsed=true
+                                playbackError=false
+                            }
+                        }) { Text("Повторить",color=Color.White) }
+                    }
+                }
                 val bottomControlsHeight = if(footerPx>0) with(density) { footerPx.toDp() } else 120.dp
                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -493,8 +525,22 @@ class PlayerActivity : ComponentActivity() {
                                 startPlayback()
                             }
                         }
-                        view.setOnErrorListener { _,_,_ ->
-                            if(videoView===view&&selectedId==row.id){ playbackError=true; boosted=false; preparedPlayer=null; appliedMute=null }
+                        view.setOnErrorListener { _,what,extra ->
+                            if(videoView===view&&selectedId==row.id){
+                                decoderErrorCode="$what/$extra"
+                                android.util.Log.w("KlipsPlayer","MediaPlayer error what=$what extra=$extra; retryUsed=$decoderRetryUsed")
+                                // Explicit malformed, unsupported and I/O input failures are
+                                // not transient. A generic decoder/server failure gets one
+                                // bounded same-clip reprepare, never a new download.
+                                val recoverable=(what==MediaPlayer.MEDIA_ERROR_UNKNOWN || what==MediaPlayer.MEDIA_ERROR_SERVER_DIED) &&
+                                    extra!=MediaPlayer.MEDIA_ERROR_MALFORMED && extra!=MediaPlayer.MEDIA_ERROR_UNSUPPORTED && extra!=MediaPlayer.MEDIA_ERROR_IO
+                                decoderRecoveryPending=recoverable&&!decoderRetryUsed
+                                if(decoderRecoveryPending)decoderRetryUsed=true
+                                playbackError=true
+                                boosted=false
+                                preparedPlayer=null
+                                appliedMute=null
+                            }
                             true
                         }
                         // Listeners must be installed before opening the URI.
@@ -503,7 +549,7 @@ class PlayerActivity : ComponentActivity() {
                         // playback starts, including after a page replacement.
                     }
                 }, modifier=fitted, onReset = null, onRelease = ::releaseVideo)
-            } else Text("Видео недоступно",color=Color.White,style=Omb.text.body)
+            } else if(!playbackError) Text("Видео недоступно",color=Color.White,style=Omb.text.body)
         }
     }
 

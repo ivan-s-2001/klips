@@ -125,6 +125,13 @@ class PlayerControlsTest {
                 fun waitRate(rate:Float) = waitState("Expected actual playback rate $rate") {
                     it.activeVideoView?.isPlaying==true && it.actualPlaybackSpeed?.let { actual -> abs(actual-rate)<.05f }==true
                 }
+                // A device-level rotation lock alone is not proof: Android can
+                // still choose the portrait configuration. Explicitly request a
+                // real landscape Activity for this viewport and assert resources.
+                if(mode=="landscape") {
+                    scenario.onActivity { it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                    waitState("Actual landscape configuration before controls"){it.resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE}
+                }
                 // First-use Android immersive confirmation covers the real touch surface.
                 val promptDeadline=SystemClock.elapsedRealtime()+6000
                 while(SystemClock.elapsedRealtime()<promptDeadline){
@@ -144,6 +151,7 @@ class PlayerControlsTest {
                     w=shot.width;h=shot.height;shot.recycle()
                 }
                 dimensions()
+                assertEquals("Actual viewport geometry: ${w}x$h",mode=="landscape",w>h)
                 waitState("Initial clip") { it.currentClipId==first }
                 waitRate(1f)
                 tap("Скорость воспроизведения")
@@ -235,6 +243,7 @@ class PlayerControlsTest {
                 scenario.onActivity { previous=it.activeVideoView }
                 scenario.recreate()
                 waitState("Recreation preserves clip and mute"){ it.currentClipId==second && it.appliedMuteForTest==true }
+                if(mode=="landscape")waitState("Landscape recreation retains actual orientation"){it.resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE}
                 waitRate(1.5f)
                 assertFalse("Recreated decoder did not leave older one playing",previous?.isPlaying==true)
                 if(mode=="default"){
@@ -250,6 +259,8 @@ class PlayerControlsTest {
                     waitRate(1.5f)
                     waitState("Rotation retains mute"){ it.appliedMuteForTest==true }
                     assertFalse("Rotated decoder did not leave older one playing",previous?.isPlaying==true)
+                    dimensions()
+                    assertEquals("Actual rotated viewport ${w}x$h",expected==Configuration.ORIENTATION_LANDSCAPE,w>h)
                     captureCandidateScreenshot("reels-controls-rotated.png")
                     scenario.onActivity { it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
                     waitState("Initial viewport restored") { it.resources.configuration.orientation==orientation && it.currentClipId==second }
