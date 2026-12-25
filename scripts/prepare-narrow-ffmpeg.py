@@ -17,8 +17,9 @@ text,n=re.subn(r'^TERMUX_PKG_DEPENDS=.*$', 'TERMUX_PKG_DEPENDS="libandroid-glob,
 assert n==1
 # Pinned Termux buildorder.py treats an explicitly empty dependency field as a
 # package named "". Omit the optional build dependency line entirely.
-text,n=re.subn(r'^TERMUX_PKG_BUILD_DEPENDS=.*\\n', '',text,count=1,flags=re.M)
-assert n==1
+build_dependency_lines=[line for line in text.splitlines() if line.startswith('TERMUX_PKG_BUILD_DEPENDS=')]
+assert len(build_dependency_lines)==1
+text='\n'.join(line for line in text.splitlines() if not line.startswith('TERMUX_PKG_BUILD_DEPENDS='))+'\n'
 lines=text.splitlines()
 filtered=[]
 for line in lines:
