@@ -1,0 +1,127 @@
+// Gradle init script: resolve actual releaseRuntimeClasspath, not debug/test or build tools.
+// No APK assembly. Save resolved Maven POMs and embedded license/notice bytes.
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import javax.xml.parsers.DocumentBuilderFactory
+
+gradle.projectsEvaluated {
+    def app = rootProject.findProject(':app')
+    rootProject.tasks.register('collectReleaseLicenseInventory') {
+        doLast {
+            def output = new File(System.getenv('KLIPS_JAVA_LICENSE_OUT') ?: '')
+            if (!System.getenv('KLIPS_JAVA_LICENSE_OUT')) throw new GradleException('Set KLIPS_JAVA_LICENSE_OUT')
+            output.mkdirs()
+            def pomDir = new File(output, 'poms'); pomDir.mkdirs()
+            def noticeDir = new File(output, 'notices'); noticeDir.mkdirs()
+            def shaBytes = { byte[] bytes ->
+                MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+            }
+            def shaFile = { File f ->
+                def md = MessageDigest.getInstance('SHA-256')
+                f.withInputStream { input ->
+                    byte[] buf = new byte[65536]
+                    int n
+                    while ((n = input.read(buf)) >= 0) { if (n > 0) md.update(buf, 0, n) }
+                }
+                md.digest().encodeHex().toString()
+            }
+            def key = { ModuleComponentIdentifier id -> "${id.group}:${id.module}:${id.version}".toString() }
+            def safe = { String s -> s.replaceAll(/[^a-zA-Z0-9._+-]/, '_') }
+            def configName = System.getenv('KLIPS_LICENSE_CONFIGURATION') ?: 'debugRuntimeClasspath'
+            if (!(configName in ['debugRuntimeClasspath','releaseRuntimeClasspath'])) throw new GradleException('Unexpected inventory configuration')
+            def config = app.configurations.getByName(configName)
+            def resolved = config.incoming.resolutionResult
+            def components = resolved.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }.unique().sort { key(it) }
+            def unresolved = resolved.allDependencies.findAll { it instanceof UnresolvedDependencyResult }.collect { [requested:it.requested.displayName, error:it.failure.message] }
+            def rows = components.collectEntries { id -> [(key(id)):[coordinate:key(id),group:id.group,module:id.module,version:id.version,poms:[],artifacts:[],notices:[],review:[]]] }
+            def xmlFactory = DocumentBuilderFactory.newInstance()
+            xmlFactory.setFeature('http://apache.org/xml/features/disallow-doctype-decl', true)
+            xmlFactory.setFeature('http://xml.org/sax/features/external-general-entities', false)
+            xmlFactory.setFeature('http://xml.org/sax/features/external-parameter-entities', false)
+            xmlFactory.setNamespaceAware(false)
+            def poms = app.dependencies.createArtifactResolutionQuery().forComponents(components).withArtifacts(MavenModule,MavenPomArtifact).execute()
+            poms.resolvedComponents.each { comp ->
+                def row = rows[key(comp.id)]
+                comp.getArtifacts(MavenPomArtifact).each { art ->
+                    if (!(art instanceof ResolvedArtifactResult)) {
+                        row.review << 'POM unavailable'
+                        return
+                    }
+                    def file=art.file
+                    def path=new File(pomDir,safe(row.coordinate)+'.pom')
+                    path.bytes=file.bytes
+                    def doc=xmlFactory.newDocumentBuilder().parse(file)
+                    def licenses=[]
+                    def list=doc.getElementsByTagName('license')
+                    for (int i=0;i<list.length;i++) {
+                        def e=list.item(i)
+                        def name=e.getElementsByTagName('name')
+                        def url=e.getElementsByTagName('url')
+                        licenses << [name:name.length?name.item(0).textContent.trim():null,url:url.length?url.item(0).textContent.trim():null]
+                    }
+                    row.poms << [file:"poms/${path.name}",sha256:shaFile(file),licenses:licenses]
+                }
+            }
+            def isNotice = { String name ->
+                def base=name.tokenize('/').last()
+                base ==~ /(?i)(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|PATENTS|AUTHORS|DEPENDENCIES)([._ -].*)?/
+            }
+            def collectNotice = { row,String logical,byte[] bytes ->
+                if (bytes.length>2*1024*1024) { row.review << "Oversized notice ${logical}"; return }
+                def digest=shaBytes(bytes)
+                def name=safe(row.coordinate)+'-'+digest.substring(0,16)+'-'+safe(logical.tokenize('/').last())
+                new File(noticeDir,name).bytes=bytes
+                row.notices << [sourcePath:logical,file:"notices/${name}",sha256:digest,size:bytes.length]
+            }
+            def artifacts=config.incoming.artifactView { lenient(true) }.artifacts
+            artifacts.artifacts.each { artifact ->
+                def id=artifact.id.componentIdentifier
+                if (!(id instanceof ModuleComponentIdentifier)) return
+                def row=rows[key(id)]
+                def file=artifact.file
+                if (!file.isFile()) { row.review << "Non-file artifact ${file.name}"; return }
+                row.artifacts << [name:file.name,size:file.length(),sha256:shaFile(file)]
+                if (!(file.name.endsWith('.jar') || file.name.endsWith('.aar'))) return
+                new ZipFile(file).withCloseable { zip ->
+                    zip.entries().each { e ->
+                        if (e.directory) return
+                        if (e.name.matches('jni/arm64-v8a/.*\\.so')) {
+                            if (!row.nativeEntries) row.nativeEntries=[]
+                            zip.getInputStream(e).withCloseable { ins -> row.nativeEntries << [path:e.name,sha256:shaBytes(ins.readAllBytes())] }
+                        }
+                        if (isNotice(e.name)) {
+                            if (e.size<=2*1024*1024) zip.getInputStream(e).withCloseable { ins -> collectNotice(row,file.name+'/'+e.name,ins.readNBytes(2*1024*1024+1)) }
+                            else row.review << "Oversized notice ${e.name}"
+                        } else if (file.name.endsWith('.aar') && (e.name=='classes.jar' || (e.name.startsWith('libs/') && e.name.endsWith('.jar')))) {
+                            zip.getInputStream(e).withCloseable { ins ->
+                                new ZipInputStream(ins).withCloseable { nested ->
+                                    def entry
+                                    while ((entry=nested.nextEntry)!=null) {
+                                        if (!entry.directory && isNotice(entry.name)) collectNotice(row,file.name+'/'+e.name+'/'+entry.name,nested.readNBytes(2*1024*1024+1))
+                                        nested.closeEntry()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            rows.values().each { row ->
+                if (!row.poms) row.review << 'Missing direct POM; investigate parent/Gradle metadata'
+                else if (row.poms.every { !it.licenses }) row.review << 'No license declaration in POM; review source/parent'
+                if (row.artifacts && !row.notices) row.review << 'No embedded notice found; review upstream license/NOTICE'
+            }
+            def report=[status:'metadata-only-not-license-attestation',configuration:configName,components:rows.values().toList(),unresolved:unresolved,
+                artifactErrors:artifacts.failures.collect { it.message },publicReleaseAllowed:false]
+            new File(output,'JAVA-RUNTIME-GRAPH.json').text=JsonOutput.prettyPrint(JsonOutput.toJson(report))
+            println('JAVA LICENSE SUMMARY '+JsonOutput.toJson([components:rows.size(),withPoms:rows.values().count{it.poms},withPOMLicense:rows.values().count{it.poms.any{p->p.licenses}},withArtifacts:rows.values().count{it.artifacts},noticeCount:rows.values().sum{it.notices.size()},unresolved:unresolved,artifactErrors:report.artifactErrors,reviewComponents:rows.values().findAll{it.review}.collect{[coordinate:it.coordinate,review:it.review,pomLicenses:it.poms.collectMany{p->p.licenses}]}]))
+        }
+    }
+}

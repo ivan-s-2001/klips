@@ -1,0 +1,117 @@
+name: Клипс — исходный комплект конкретной ARM64 сборки (только аудит)
+on:
+  push:
+    branches: [test/selfbuilt-arm64]
+    paths: [.github/workflows/selfbuilt-source-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/test/selfbuilt-arm64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch exact verified source and build evidence from internal drafts
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          work="$RUNNER_TEMP/klips-source-input"
+          mkdir "$work"
+          while read -r rid aid size sha name dest; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$work/$rid.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" --arg name "$name" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size and .name == $name)' "$work/$rid.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 2 --max-time 180 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$work/$dest"
+            test "$(stat -c %s "$work/$dest")" = "$size"
+            printf '%s  %s\n' "$sha" "$work/$dest" | sha256sum -c -
+          done <<'ASSETS'
+          497246820 940212624 534179840 1296c58c59b77b20fd7ba451eeb316a89f15ab4de038b51cb206fd1b6fdcabf0 klips-source-review.tar.part000 original.tar
+          497246820 940242151 15708160 bc83f0ff007a71e8289d0e4435f7f5655647349f3af1485ef6340f0fc8736005 corrected-source-supplement.tar correction.tar
+          497246820 940351848 21309440 a22880261226cd4ca6036017a3c978e1de804f8f746dac2357e28abc7408fe03 java-native-evidence-supplement.tar supplement.tar
+          497350584 940760327 51150534 5161e2d0f48c88b387a991b7e7e6822ee0274128c0e73ab04bd7e7d74c527675 klips-python-arm64-source-review.tar.gz python.tar.gz
+          497331968 940669235 11722745 361bfecd9ff8e978c34642c4d51e8eb471a6b092c2401d60806cdf66e04c625e klips-native-arm64-source-review.tar.gz ffmpeg.tar.gz
+          497358836 940803313 24853 5db6d5a485f64999573e02f2fd0534d6f88567d60024c3124ce1535084a74d00 klips-glob-arm64-source-review.tar.gz glob.tar.gz
+          497375649 940891776 74020654 3efdf5488f0cb87e0587b550a0f601e6cc6304000376a88538e929b2697296a6 Klips-arm64-audit-debug.apk candidate.apk
+          ASSETS
+          git fetch --depth=1 origin 0e6fb1241acec98081d28cda24a8079ebbc642ef
+          test "$(git rev-parse FETCH_HEAD)" = 0e6fb1241acec98081d28cda24a8079ebbc642ef
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Resolve only candidate Java dependency metadata (no APK)
+        timeout-minutes: 8
+        env:
+          KLIPS_LICENSE_CONFIGURATION: debugRuntimeClasspath
+          KLIPS_JAVA_LICENSE_OUT: ${{ runner.temp }}/klips-source-input/java
+        run: ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory
+      - name: Assemble, checksum and check deterministic source-only archive
+        timeout-minutes: 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/klips-source-evidence"
+          out="$RUNNER_TEMP/klips-source-output"
+          mkdir "$out"
+          python3 scripts/assemble-selfbuilt-source-evidence.py "$RUNNER_TEMP/klips-source-input" "$src"
+          (cd "$src"; sha256sum -c SHA256SUMS)
+          # Fixed ordering, timestamps, owners and gzip header. Contains sources, not APK/DEB.
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$src" -cf - . | gzip -n > "$out/klips-arm64-corresponding-source-review.tar.gz"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$src" -cf - . | gzip -n > "$RUNNER_TEMP/recheck.tar.gz"
+          cmp "$out/klips-arm64-corresponding-source-review.tar.gz" "$RUNNER_TEMP/recheck.tar.gz"
+          cp "$src/SOURCE-MANIFEST.json" "$out/"
+          cp "$src/SHA256SUMS" "$out/FILE-SHA256SUMS"
+          cp "$src/java-runtime-metadata/JAVA-RUNTIME-GRAPH.json" "$out/"
+          (cd "$out"; sha256sum * > BUNDLE-SHA256SUMS)
+          jq -e '.publicReleaseAllowed == false' "$out/SOURCE-MANIFEST.json"
+      - name: Preserve source review in a new INTERNAL draft only
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REF" = refs/heads/test/selfbuilt-arm64
+          dir="$RUNNER_TEMP/klips-source-output"
+          tag="selfbuilt-source-review-$GITHUB_SHA"
+          response="$RUNNER_TEMP/source-draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Клипс — закрытый комплект исходников ARM64 кандидата' \
+            -f 'body=Только источники, точные патчи, уведомления и метаданные конкретного ARM64 debug APK 0e6fb124. Не APK, не утверждение полного corresponding source, НЕ ПУБЛИКОВАТЬ до проверки SOURCE-MANIFEST.json и постоянной подписи.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$dir"/*; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/source-asset.json"
+            curl --fail-with-body --silent --show-error --retry 2 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+            aid="$(jq -er '.id' "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+            echo "INTERNAL SOURCE DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done
+          jq -e '.draft == true and (.assets | length)==5' "$response" >/dev/null
