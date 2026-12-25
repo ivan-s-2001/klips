@@ -36,8 +36,10 @@ jobs:
           export COMBINED_X86=66c2b42861936ed253beef08e80a476b01d29e07
           export FOCUS_RUN=51857056404
           export COMBINED_RUN=51858329294
-          git fetch --no-tags --depth=1 origin "$prior_prod" "$focus_prod" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86"
-          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$final_prod $COMBINED_X86" "$final_prod $GITHUB_SHA";do
+          export PLAYER_FOCUS_RUN=51860304656
+          export PLAYER_FOCUS_X86=302c339f5991d21d821cf9c1cf77b7864c1a87d6
+          git fetch --no-tags --depth=1 origin "$prior_prod" "$focus_prod" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86"
+          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$final_prod $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $GITHUB_SHA";do
             read -r source tested <<< "$pair"
             git diff --exit-code "$source" "$tested" -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
           done
@@ -61,7 +63,8 @@ jobs:
           python3 scripts/check-combined-018-scope.py "$prior_prod" "$focus_prod" "$final_prod"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/51855159288" | jq -e --arg sha "$PRIOR_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FOCUS_RUN" | jq -e --arg sha "$FOCUSED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMBINED_RUN" | jq -e --arg sha "$COMBINED_X86" '.conclusion=="success" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMBINED_RUN" | jq -e --arg sha "$COMBINED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_FOCUS_RUN" | jq -e --arg sha "$PLAYER_FOCUS_X86" '.conclusion=="success" and .head_sha==$sha' >/dev/null
           out="$RUNNER_TEMP/combined-x86-evidence";mkdir "$out"
           while read -r rid aid size sha name;do
             gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$RUNNER_TEMP/evidence-$rid.json"

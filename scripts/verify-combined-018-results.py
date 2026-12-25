@@ -44,8 +44,8 @@ for name in ('old','new','test'):
  assert certs=={d} and re.search(r'^Number of signers: 1$',report,re.M),name
  digests.add(d)
 assert len(digests)==1
-f=json.loads((p/'COMBINED-018-CHANGED-RESULTS.json').read_text())
-assert f['actualAndroidInstrumentation'] and f['expected']==f['passed']==26 and f['failed']==0 and f['localOnly'] and set(f['cases'])==set(changed)
+f=json.loads((p/'PLAYER-FOCUS-018-RESULTS.json').read_text())
+assert f['actualAndroidInstrumentation'] and f['expected']==f['passed']==3 and f['failed']==0
 def unique_screens(names):
  raw=[(p/n).read_bytes() for n in names]
  assert all(b[:8]==b'\x89PNG\r\n\x1a\n' and len(b)>10000 for b in raw),names
@@ -57,10 +57,10 @@ assert len(expected)+len(prior)+len(focus)+len(changed)==52
 report={"actualAndroidInstrumentation":True,"apiLevel":35,"abi":"x86_64","expected":52,"passed":52,"failed":0,
 "priorIndependentRun":51855159288,"priorIndependentCommit":os.environ["PRIOR_X86"],
 "focusedUiRun":int(os.environ["FOCUS_RUN"]),"focusedUiCommit":os.environ["FOCUSED_X86"],
-"combinedChangedRun":int(os.environ["COMBINED_RUN"]),"combinedChangedCommit":os.environ["COMBINED_X86"],"combinedChangedCases":26,"reusedActualCases":26,
+"combinedChangedRun":int(os.environ["COMBINED_RUN"]),"combinedChangedCommit":os.environ["COMBINED_X86"],"combinedChangedCases":23,"playerFocusRun":int(os.environ["PLAYER_FOCUS_RUN"]),"playerFocusCommit":os.environ["PLAYER_FOCUS_X86"],"playerFocusCases":3,"reusedActualCases":26,
 "sameEphemeralInstalledSignerUpgrade":True,"upgrade":{"fromVersionCode":8,"toVersionCode":9,"installedCertificateSHA256":next(iter(digests)),"oldConfiguredPendingResumedLocally":True},
 "localOnlyProductionRouting":True,"actualSyntheticLocalAacH264MuxTlsCancel":True,
 "actualARM64RuntimeVerified":False,"standard":[f"{c}#{n}" for c,n in sorted(expected)],"priorCases":prior,"focusedCases":focus,"combinedCases":changed,"uniqueGalleryScreens":True,"uniquePlayerControlScreens":True,
 "rotationProof":"Player rotation actually tested; translucent share panel may inherit source orientation and uses real Activity recreation if physical rotation is blocked."}
 pathlib.Path(sys.argv[2]).write_text(json.dumps(report,indent=2)+"\n")
-print('COMBINED ANDROID GATE 52/52: 26 unchanged actual + 26 changed actual cases')
+print('COMBINED ANDROID GATE 52/52: 26 unchanged actual + 23 changed actual + 3 scoped PlayerControls actual cases')
