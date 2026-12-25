@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "status": "pending-exact-arm-ci-and-offline-signed-artifact",
+  "status": "arm-ci-verified-awaiting-exact-offline-signing-and-final-gate",
   "architecture": "selfbuilt-arm64-no-upstream-native-aar",
   "appCommit": "c04cbc035cfd84f5caf5ee20f0aaf29a87ced9f8",
   "packageName": "app.falseheat.clips",
@@ -17,7 +17,7 @@
     "releaseRuntimeGraphComponents": 115,
     "x86AndroidExpectedTests": 52,
     "x86AndroidPassed": 52,
-    "armJVMTestsPassed": "__ACTUAL_UNIT_TEST_COUNT__",
+    "armJVMTestsPassed": 33,
     "actualARM64RuntimeVerified": false,
     "publicReleaseAllowed": false,
     "legacyNativeAarNotShipped": true,
@@ -42,7 +42,7 @@
     "armReleaseRun": 51866778084,
     "nativeSourceRun": 51797131905,
     "graphicsSourceRun": 51799196726,
-    "sourceGraphSHA256": "__ACTUAL_RELEASE_GRAPH_SHA__",
+    "sourceGraphSHA256": "e556c1b9edb6d821471ae2031598cd20a644a65f7a7a86cb994807aaa7e12794",
     "x86AndroidRuns": [
       51855159288,
       51857056404,
@@ -59,7 +59,7 @@
       "14fbd8f679ae9bf998956bbab751877fdb712ec2",
       "f2bc5524a966816f9f2a0669bb0b7b6d8dac2f56"
     ],
-    "combinedX86ReportSHA256": "__ACTUAL_COMBINED_REPORT_SHA__",
+    "combinedX86ReportSHA256": "eb7dca2f1a9f4e0bde22d7521f2364b3f6226f65fd01074ab44bb8b098ef2929",
     "wrapperSourceSHA256": "f577c742bbbaf97ec1a9ce907f992a8d8e0c9233ed4a69aa2ce065760152c44f"
   },
   "signedApk": {
@@ -78,10 +78,10 @@
     {
       "name": "source-app-0.1.8.tar.gz",
       "originalName": "klips-exact-app-source.tar.gz",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 1419797,
+      "sha256": "dfa383fedce77a9ad292247f4eb3c79560914cce218446e7a3aa7ce0429e4a88",
+      "draftId": 497846381,
+      "assetId": 943421091
     },
     {
       "name": "source-graphics-java.tar.gz",
@@ -92,54 +92,54 @@
     {
       "name": "source-release-licenses.tar.gz",
       "originalName": "release-license-evidence.tar.gz",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 64571,
+      "sha256": "bcac86fc91dc320a5d5632d978336c1f679f511d8f253e54fb35cafa352118f0",
+      "draftId": 497846381,
+      "assetId": 943421193
     }
   ],
   "supplementalParts": [
     {
       "name": "SOURCE-MANIFEST.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 185502,
+      "sha256": "28c01c0b76041af88337e9b8f3ee302703b6ab821a18a599a5cfdaea58c00d13",
+      "draftId": 497846381,
+      "assetId": 943420630
     },
     {
       "name": "NATIVE-PACKAGING-REVIEW.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 85220,
+      "sha256": "9369a48054afb2a1d4344dd4695e74ee2bcef92130a45e730b3605aa05347682",
+      "draftId": 497846381,
+      "assetId": 943419985
     },
     {
       "name": "GRAPHICS-JAVA-SOURCE-REVIEW.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 5541,
+      "sha256": "a1b32e7274440476299fad4368bc4cdc8e87db4728194f26f42bbac21877a9d4",
+      "draftId": 497846381,
+      "assetId": 943419695
     },
     {
       "name": "RELEASE-JAVA-RUNTIME-GRAPH.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 143861,
+      "sha256": "e556c1b9edb6d821471ae2031598cd20a644a65f7a7a86cb994807aaa7e12794",
+      "draftId": 497846381,
+      "assetId": 943420047
     },
     {
       "name": "COMBINED-X86-RESULTS.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 5892,
+      "sha256": "eb7dca2f1a9f4e0bde22d7521f2364b3f6226f65fd01074ab44bb8b098ef2929",
+      "draftId": 497846381,
+      "assetId": 943419638
     },
     {
       "name": "UNIT-TESTS.json",
-      "size": "__ACTUAL_SIZE__",
-      "sha256": "__ACTUAL_SHA__",
-      "draftId": "__ARM_DRAFT_ID__",
-      "assetId": "__ACTUAL_ASSET_ID__"
+      "size": 143,
+      "sha256": "739a04fef94c8f780a2ab8a6e91653008026eb75a2ef88d96f2cc7a551e151d8",
+      "draftId": 497846381,
+      "assetId": 943420811
     }
   ],
   "appGitBlobs": {
@@ -449,9 +449,9 @@
   },
   "ownerReview": null,
   "unsignedApk": {
-    "size": "__UNSIGNED_SIZE__",
-    "sha256": "__UNSIGNED_SHA__",
-    "draftId": "__ARM_DRAFT_ID__",
-    "assetId": "__UNSIGNED_ASSET_ID__"
+    "size": 66875295,
+    "sha256": "59e321478118c24066e5990d3f2288b6f78bc85f0f46e6679927a7a8eacb0aea",
+    "draftId": 497846381,
+    "assetId": 943419761
   }
 }
