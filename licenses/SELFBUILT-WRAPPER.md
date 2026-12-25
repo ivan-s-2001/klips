@@ -38,3 +38,6 @@ CI [51795294185](https://github.com/ivan-s-2001/klips/actions/runs/51795294185),
 - Review asset `SELFBUILT-REVIEW.json` size1740 SHA256 `dfeda7742f070d81107e07913ffd6c948ae77e00aae48ed2f122fa0d400309d7`; `UNIT-TESTS.json` size100 SHA256 `5c224f68d2b8d22ed11ed1347f5b81781f69637876964696d2eaa37438b8cdf6`.
 
 **Next gate:** actual ARM64 device runtime smoke/AV/Share/cancellation. No new CI launched pending device result. Separate package means this debug trial does not overwrite existing Klips; no stable signer, no SOURCE-COMPLETE, no public binary release. 
+
+## Изменение в 0.1.8 — локальное объединение MP4
+В адаптированный GPL-3.0-or-later wrapper добавлен fixed-argv метод `muxLocalMp4`: только соседние локальные cache файлы MOV/MP4, только file/pipe, без URL или произвольных параметров, map видео/звука, copy и faststart. Прежние самособранные native ELF, архивы, исходные рецепты и SHA бинарных файлов не менялись. Изменился только Kotlin wrapper SHA256: `f577c742bbbaf97ec1a9ce907f992a8d8e0c9233ed4a69aa2ce065760152c44f` (Git blob 8b81137e718b4992ad7c3d31a764dbde197145f8). Исходник идет в точном архиве приложения и остается GPL-3.0-or-later. Оригинальный upstream файл и его лицензия сохранены без изменений.
