@@ -15,7 +15,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,26 +27,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -144,28 +139,6 @@ class ShareResultActivity : android.app.Activity() {
 }
 
 @Composable
-internal fun KlipsTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val preferred by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
-    val dark = when (preferred) { ClipTheme.SYSTEM -> isSystemInDarkTheme(); ClipTheme.LIGHT -> false; ClipTheme.DARK -> true }
-    val light = lightColorScheme(
-        primary = Color(0xFF2447C5), onPrimary = Color.White,
-        primaryContainer = Color(0xFFDCE4FF), onPrimaryContainer = Color(0xFF11275E),
-        secondaryContainer = Color(0xFFD2F4E2), onSecondaryContainer = Color(0xFF114B35),
-        background = Color(0xFFF5F6F9), surface = Color(0xFFFDFDFF), surfaceContainer = Color(0xFFEBEEF5),
-        onSurface = Color(0xFF141A27), onSurfaceVariant = Color(0xFF505A6D), error = Color(0xFFAE2631)
-    )
-    val night = darkColorScheme(
-        primary = Color(0xFFAEC2FF), onPrimary = Color(0xFF10276F),
-        primaryContainer = Color(0xFF263B77), onPrimaryContainer = Color(0xFFE0E7FF),
-        secondaryContainer = Color(0xFF164A37), onSecondaryContainer = Color(0xFFB4EBD1),
-        background = Color(0xFF11141D), surface = Color(0xFF191E29), surfaceContainer = Color(0xFF232A38),
-        onSurface = Color(0xFFF0F1F8), onSurfaceVariant = Color(0xFFB9C1D3)
-    )
-    MaterialTheme(colorScheme = if (dark) night else light, content = content)
-}
-
-@Composable
 internal fun clips(): List<ClipRecord> {
     val context = LocalContext.current
     val store = remember(context) { ClipStore.get(context) }
@@ -180,7 +153,7 @@ internal fun Header(subtitle: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(38.dp))
         Column {
-            Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Клипс", style = Omb.text.barTitle)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -204,7 +177,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     val selectedQuality = Quality.valueOf(quality)
     LaunchedEffect(Unit) { submitting = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!share) Text("Скачать и поделиться", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        if (!share) Text("Скачать и поделиться", style = Omb.text.sheetTitle)
         if (!share || link == null) {
             TextField(
                 value = text,
@@ -219,17 +192,13 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                         Text("Вставить")
                     }
                 },
-                shape = RoundedCornerShape(18.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
-                )
+                shape = KlipsShapes.inner,
+                colors = klipsFilledFieldColors()
             )
         } else {
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(shape = KlipsShapes.inner, color = Omb.colors.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(link.platform.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(link.platform.label, style = Omb.text.cardTitle)
                     Text("Видео со звуком", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -253,11 +222,11 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
         } else Text("Качество", style = MaterialTheme.typography.labelLarge)
         if (qualityExpanded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Quality.entries.forEach { option ->
-                FilterChip(selected = selectedQuality == option, onClick = {
+                KlipsChoice(label = option.label, selected = selectedQuality == option, onClick = {
                     quality = option.name
                     context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().putString("download_quality", quality).apply()
                     if (share) qualityExpanded = false
-                }, label = { Text(option.label) }, enabled = !submitting)
+                }, enabled = !submitting)
             }
         }
         if (consentVisible) {
@@ -268,10 +237,10 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
             }
         }
         if (error) Text("Не удалось поставить в очередь. Повторите.", color = MaterialTheme.colorScheme.error)
-        Button(
+        KlipsPillButton(
             enabled = link != null && agreed && !submitting,
             onClick = {
-                if (link == null || submitting) return@Button
+                if (link == null || submitting) return@KlipsPillButton
                 submitting = true
                 error = false
                 notifications()
@@ -285,8 +254,8 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { error = true } finally { submitting = false }
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)
-        ) { Text(if (submitting) "Добавляем…" else if (share) "Скачать и поделиться" else "Скачать видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
+        ) { Text(if (submitting) "Добавляем…" else if (share) "Скачать и поделиться" else "Скачать видео", style = Omb.text.cardTitle) }
 
     }
 }
@@ -319,14 +288,8 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Image(painterResource(R.drawable.ic_klips), contentDescription = null, modifier = Modifier.size(36.dp))
-                    Text("Клипс", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = close) { Text("Закрыть") }
-            }
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(KlipsSpace.gutter), verticalArrangement = Arrangement.spacedBy(KlipsSpace.gap)) {
+            KlipsPushedHeader("Клипс") { TextButton(onClick = close) { Text("Закрыть") } }
             if (waitingId == null) DownloadForm(shared, true, notifications) { waitingId = it }
             else if (row != null) {
                 val status = when (row.state) {
@@ -337,9 +300,9 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
                     ClipState.FAILED -> row.error?.label ?: "Не удалось скачать видео"
                     ClipState.CANCELED -> "Отменено"
                 }
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(shape = KlipsShapes.inner, color = Omb.colors.surfaceContainer) {
                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text(row.link.platform.label + " · " + row.quality.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(row.link.platform.label + " · " + row.quality.label, style = Omb.text.cardTitle)
                         Text(status, style = MaterialTheme.typography.bodyMedium, color = if (row.state == ClipState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (!row.state.terminal) {
                             if (row.progress !in 0..99 || row.state == ClipState.PUBLISHING) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -348,18 +311,18 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
                     }
                 }
                 when (row.state) {
-                    ClipState.DONE -> Button(onClick = {
+                    ClipState.DONE -> KlipsPillButton(onClick = {
                         if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) {
                             ClipQueue.markShareOpened(context, row.id); close()
                         } else Toast.makeText(context, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
-                    }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
+                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                         Text(if (row.silent) "Поделиться без звука" else "Поделиться")
                     }
                     ClipState.FAILED, ClipState.CANCELED -> {
-                        Button(onClick = {
+                        KlipsPillButton(onClick = {
                             autoOpen = true
                             scope.launch(Dispatchers.IO) { ClipQueue.retry(context, row.id) }
-                        }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text("Повторить") }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Повторить") }
                         TextButton(onClick = { waitingId = null; autoOpen = true }) { Text("Другая ссылка") }
                     }
                     else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -394,9 +357,8 @@ internal fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> U
         ClipState.FAILED -> row.error?.label ?: "Не удалось сохранить"
         ClipState.CANCELED -> "Отменено"
     }
-    Surface(shape = RoundedCornerShape(20.dp), color = if (compact) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(row.link.platform.label + " · " + row.quality.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    KlipsGroup {
+            Text(row.link.platform.label + " · " + row.quality.label, style = Omb.text.cardTitle)
             Text(status, style = MaterialTheme.typography.bodyMedium, color = when (row.state) {
                 ClipState.DONE -> MaterialTheme.colorScheme.primary
                 ClipState.FAILED -> MaterialTheme.colorScheme.error
@@ -413,13 +375,13 @@ internal fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> U
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (row.state) {
                     ClipState.DONE -> {
-                        Button(onClick = {
+                        KlipsPillButton(onClick = {
                             if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) { ClipQueue.markShareOpened(context, row.id); onOpen() }
                             else Toast.makeText(context, "Видео больше не доступно в галерее.", Toast.LENGTH_SHORT).show()
                         }) { Text(if (row.silent) "Поделиться без звука" else "Поделиться") }
                         if (!compact) TextButton(onClick = { row.uri?.let { ClipGallery.open(context, Uri.parse(it)) } }) { Text("Открыть") }
                     }
-                    ClipState.CANCELED, ClipState.FAILED -> Button(onClick = {
+                    ClipState.CANCELED, ClipState.FAILED -> KlipsPillButton(onClick = {
                         scope.launch(Dispatchers.IO) { ClipQueue.retry(context, row.id) }
                     }) { Text("Повторить") }
                     else -> TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } }) { Text("Отмена") }
@@ -428,7 +390,6 @@ internal fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> U
                     TextButton(onClick = { confirmForget = true }) { Text("Убрать") }
                 }
             }
-        }
     }
     if (confirmForget) AlertDialog(
         onDismissRequest = { confirmForget = false },

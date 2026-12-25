@@ -17,6 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +44,7 @@ import kotlinx.coroutines.withContext
 class PlayerActivity : ComponentActivity() {
     private var videoView: VideoView? = null
     private var savedPosition = 0
+    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -82,9 +86,12 @@ class PlayerActivity : ComponentActivity() {
                             },
                             modifier = Modifier.fillMaxSize()
                         )
-                        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = ::finish) { Text("Закрыть", color = Color.White) }
-                            Button(onClick = { videoView?.pause(); ClipGallery.share(this@PlayerActivity, Uri.parse(address)) }) {
+                        FlowRow(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(KlipsSpace.gutter),
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(KlipsSpace.smallGap)) {
+                            Surface(color = Color.Black.copy(alpha = .7f), shape = KlipsShapes.pill) {
+                                TextButton(onClick = ::finish) { Text("Закрыть", color = Color.White) }
+                            }
+                            KlipsPillButton(onClick = { videoView?.pause(); ClipGallery.share(this@PlayerActivity, Uri.parse(address)) }) {
                                 Text(if (row?.silent == true) "Поделиться без звука" else "Поделиться")
                             }
                         }
