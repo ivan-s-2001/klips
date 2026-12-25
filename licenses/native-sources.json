@@ -328,13 +328,15 @@
     {
       "name": "GnuTLS 3.8.10",
       "license": "LGPL-2.1, GPL-3.0",
-      "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8.10/gnutls-3.8.10.tar.xz",
+      "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.10.tar.xz",
       "sha256": "db7fab7cce791e7727ebbef2334301c821d79a550ec55c9ef096b610b03eb6b7",
       "package": "libgnutls",
       "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libgnutls/build.sh",
       "recipeHashMatches": true,
       "termuxLicenseMetadata": "LGPL-2.1, GPL-3.0",
-      "termuxRecipeSha256Verified": true
+      "termuxRecipeSha256Verified": true,
+      "correctedOfficialURLVerified": true,
+      "correctedArchiveSize": 6909856
     },
     {
       "name": "GMP 6.3.0, Termux rev 2",
@@ -516,13 +518,15 @@
     {
       "name": "libxml2 2.14.6",
       "license": "MIT",
-      "url": "https://download.gnome.org/sources/libxml2/2.14.6/libxml2-2.14.6.tar.xz",
+      "url": "https://download.gnome.org/sources/libxml2/2.14/libxml2-2.14.6.tar.xz",
       "sha256": "7ce458a0affeb83f0b55f1f4f9e0e55735dbfc1a9de124ee86fb4a66b597203a",
       "package": "libxml2",
       "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libxml2/build.sh",
       "recipeHashMatches": true,
       "termuxLicenseMetadata": "MIT",
-      "termuxRecipeSha256Verified": true
+      "termuxRecipeSha256Verified": true,
+      "correctedOfficialURLVerified": true,
+      "correctedArchiveSize": 2327580
     },
     {
       "name": "zimg 3.0.6",
@@ -583,13 +587,15 @@
     {
       "name": "GLib (GIO, GObject, GModule, GThread) 2.86.0",
       "license": "LGPL-2.1",
-      "url": "https://download.gnome.org/sources/glib/2.86.0/glib-2.86.0.tar.xz",
+      "url": "https://download.gnome.org/sources/glib/2.86/glib-2.86.0.tar.xz",
       "sha256": "b5739972d737cfb0d6fd1e7f163dfe650e2e03740bb3b8d408e4d1faea580d6d",
       "package": "glib",
       "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/glib/build.sh",
       "recipeHashMatches": true,
       "termuxLicenseMetadata": "LGPL-2.1",
-      "termuxRecipeSha256Verified": true
+      "termuxRecipeSha256Verified": true,
+      "correctedOfficialURLVerified": true,
+      "correctedArchiveSize": 5679348
     },
     {
       "name": "PCRE2 10.46",
@@ -739,13 +745,15 @@
     {
       "name": "Expat 2.7.3",
       "license": "MIT",
-      "url": "https://github.com/libexpat/libexpat/releases/download/R_2.7.3/expat-2.7.3.tar.bz2",
+      "url": "https://github.com/libexpat/libexpat/releases/download/R_2_7_3/expat-2.7.3.tar.bz2",
       "sha256": "59c31441fec9a66205307749eccfee551055f2d792f329f18d97099e919a3b2f",
       "package": "libexpat",
       "recipe": "https://github.com/termux/termux-packages/blob/8ddd9a7fc8e06330545487d81bb7591cb40f1aa6/packages/libexpat/build.sh",
       "recipeHashMatches": true,
       "termuxLicenseMetadata": "MIT",
-      "termuxRecipeSha256Verified": true
+      "termuxRecipeSha256Verified": true,
+      "correctedOfficialURLVerified": true,
+      "correctedArchiveSize": 646921
     },
     {
       "name": "SQLite 3.50.4, Termux rev 1",
@@ -906,10 +914,10 @@
     }
   ],
   "unresolved": [
-    "Exact original native build provenance not attested by upstream",
-    "NDK libc++ exact LLVM and Android patch source revisions now mapped from binary markers and official source manifests; corresponding build has not yet been reproduced and checked byte-for-byte.",
-    "Python package versions and pure-Python init source hashes verified across all 3 ABIs; exact native PyCryptodome build inputs and old zipapp lazy-build workflow remain to be confirmed.",
-    "All third-party notice files must be included with distributed binary"
+    "Original prebuilt Maven native AAR source correspondence remains unconfirmed by upstream: exact Termux snapshot is a strong candidate, not an attested build input. No requirement for bit-identical rebuild is assumed; actual complete corresponding source and build scripts must match.",
+    "NDK libc++ exact LLVM and Android patch source revisions mapped from binary markers and official manifests; both pinned LLVM source trees timed out, exact official Gitiles links recorded. Two llvm_android patches trees fetched, notice review pending.",
+    "PyCryptodome 3.23.0 exact source and 40/40 arm64 native extension mapping verified; original Android compiler invocation and old zipapp lazy-build workflow remain to be confirmed. Other ABI native extension inventory should be checked against exact source build.",
+    "67/67 pinned source archives and 13/15 pinned source trees physically collected. 289 candidate notice files extracted; review all attribution/licensing terms, Mozilla CA certificate source and LLVM Android patch notices, Java/Kotlin transitive dependency notices; public source gate remains closed."
   ],
   "zipapp": {
     "version": "2026.12.12",
@@ -1003,5 +1011,41 @@
       "meriyahVersion": "6.1.4"
     }
   },
-  "note": "License labels retain independent source-map descriptions, alongside exact Termux recipe metadata. Upstream license text and notices remain authoritative; discrepancies require inspection before distribution."
+  "note": "License labels retain independent source-map descriptions, alongside exact Termux recipe metadata. Upstream license text and notices remain authoritative; discrepancies require inspection before distribution.",
+  "collectionEvidence": {
+    "status": "all-67-original-archive-sha256-verified; partial corresponding source review",
+    "archiveTotal": 67,
+    "archiveVerified": 67,
+    "treeTotal": 15,
+    "treeVerified": 13,
+    "noticeFilesExtracted": 289,
+    "primaryReviewRun": 51776529762,
+    "correctionRun": 51777469772,
+    "privateDraftTag": "license-review-e5accc6a6799be84e5a25dbc2635ecd69daa8c18",
+    "sourcePart": {
+      "file": "klips-source-review.tar.part000",
+      "size": 534179840,
+      "sha256": "1296c58c59b77b20fd7ba451eeb316a89f15ab4de038b51cb206fd1b6fdcabf0"
+    },
+    "correctionPart": {
+      "file": "corrected-source-supplement.tar",
+      "size": 15708160,
+      "sha256": "bc83f0ff007a71e8289d0e4435f7f5655647349f3af1485ef6340f0fc8736005"
+    },
+    "reportSha256": "3723abd568d5e6aa474af9206b4d0bafa066c9d72231714538963670ed6dddfe",
+    "correctionReportSha256": "c7fa58d789d0aaa1757ace8666b67704c47cd9b86dc454f3008560c92ac647d8",
+    "missingTrees": [
+      {
+        "commit": "97a699bf4812a18fb657c2779f5296a4ab2694d2",
+        "source": "https://android.googlesource.com/toolchain/llvm-project/+/97a699bf4812a18fb657c2779f5296a4ab2694d2/",
+        "reason": "exact Git fetch timed out"
+      },
+      {
+        "commit": "d8003a456d14a3deb8054cdaa529ffbf02d9b262",
+        "source": "https://android.googlesource.com/toolchain/llvm-project/+/d8003a456d14a3deb8054cdaa529ffbf02d9b262/",
+        "reason": "exact Git fetch timed out"
+      }
+    ],
+    "publicReleaseAllowed": false
+  }
 }
