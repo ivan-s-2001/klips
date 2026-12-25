@@ -44,7 +44,7 @@ internal object CobaltEngine {
      */
     internal suspend fun downloadWithConnection(context:Context,record:ClipRecord,dir:File,update:(Int)->Unit,
         factory:(URI)->HttpsURLConnection):DownloadedClip=runInterruptible(Dispatchers.IO){
-        val endpoint=record.cobaltEndpoint?.let(CobaltEndpoint::parse)?:throw CobaltFailure(ClipError.COBALT_CONFIG)
+        val endpoint=record.cobaltEndpoint?.let { CobaltEndpoint.parse(it) }?:throw CobaltFailure(ClipError.COBALT_CONFIG)
         if(!permitted(context,endpoint))throw CobaltFailure(ClipError.COBALT_CONFIG)
         val payload=cobaltRequest(record.link,record.quality).toString().toByteArray(Charsets.UTF_8)
         val control=configure(factory(endpoint.uri));val id=record.id;active[id]=control
