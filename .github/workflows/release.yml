@@ -8,6 +8,15 @@ on:
       version_code:
         description: Увеличенный versionCode
         required: true
+      publish:
+        description: Публикация (только после проверки исходников владельцем; по умолчанию черновик)
+        type: boolean
+        default: false
+        required: true
+      source_bundle_tag:
+        description: Тег проверенного полного комплекта соответствующих исходников (обязателен для public)
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -15,15 +24,47 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/main' && github.event.repository.private
+    # Only the repository owner can manually request a release from trusted main.
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Проверить право публикации и соответствующие исходники
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+          SOURCE_TAG: ${{ inputs.source_bundle_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "ivan-s-2001/klips" && "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$PUBLISH" == "true" || "$PUBLISH" == "false" ]]
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          if [[ "$private" == "true" ]]; then
+            [[ "$PUBLISH" == "false" ]] || { echo "Private repo builds are owner-only drafts; public auto-update requires an approved public release."; exit 1; }
+            echo "public=false" >> "$GITHUB_OUTPUT"
+            python3 scripts/collect_native_sources.py
+          else
+            # This fails today: licenses/native-sources.json has unresolved original native source provenance.
+            # Only a genuinely reviewed, complete bundle can pass; never manufacture a certificate in CI.
+            [[ "$SOURCE_TAG" =~ ^source-[A-Za-z0-9._-]+$ ]]
+            dir="$RUNNER_TEMP/klips-reviewed-source"
+            mkdir -p "$dir"
+            gh release view "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,url | jq -e '.isDraft == false and (.url | startswith("https://github.com/ivan-s-2001/klips/releases/"))'
+            gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SOURCE-COMPLETE.json --dir "$dir"
+            python3 scripts/check-public-source-bundle.py --commit "$GITHUB_SHA" --owner "$GITHUB_REPOSITORY_OWNER" --manifest "$dir/SOURCE-COMPLETE.json" --list-parts > "$dir/parts.txt"
+            while IFS= read -r part; do
+              gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$part" --dir "$dir"
+            done < "$dir/parts.txt"
+            python3 scripts/check-public-source-bundle.py --commit "$GITHUB_SHA" --owner "$GITHUB_REPOSITORY_OWNER" --manifest "$dir/SOURCE-COMPLETE.json" --parts "$dir"
+            echo "public=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
@@ -51,12 +92,15 @@ jobs:
           CODE: ${{ inputs.version_code }}
           KEY_B64: ${{ secrets.KLIPS_KEYSTORE_BASE64 }}
           KEY_PASS: ${{ secrets.KLIPS_KEYSTORE_PASSWORD }}
+          PUBLIC_SOURCE_VERIFIED: ${{ steps.source.outputs.public }}
+          PUBLISH: ${{ inputs.publish }}
+          SOURCE_TAG: ${{ inputs.source_bundle_tag }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$CODE" =~ ^[1-9][0-9]{0,8}$ && -n "$KEY_B64" && -n "$KEY_PASS" ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
-          python3 scripts/collect_native_sources.py
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          if [[ "$private" == "true" ]]; then [[ "$PUBLISH" == "false" && "$PUBLIC_SOURCE_VERIFIED" == "false" ]]; else [[ "$PUBLIC_SOURCE_VERIFIED" == "true" ]]; fi
           umask 077
           work="$(mktemp -d "$RUNNER_TEMP/klips-sign.XXXXXX")"
           trap 'rm -rf "$work"' EXIT
@@ -69,7 +113,9 @@ jobs:
           cert=$("$bt/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)
           [[ "$cert" =~ ^[a-f0-9]{64}$ ]]
           "$bt/aapt2" dump badging "$apk" | grep -F "package: name='app.falseheat.clips' versionCode='$CODE' versionName='$VERSION'"
-          if old=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null); then
+          # Check last signed candidate or published stable APK; unrelated source/debug releases cannot become the version baseline.
+          old="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.assets | map(.name) | index("update.json"))] | sort_by(.created_at) | last | .tag_name // empty')"
+          if [[ -n "$old" ]]; then
             gh release download "$old" --repo "$GITHUB_REPOSITORY" --pattern update.json --dir "$work"
             [[ "$(jq -er .certificateSha256 "$work/update.json")" == "$cert" ]]
             (( CODE > $(jq -er .versionCode "$work/update.json") ))
@@ -79,4 +125,23 @@ jobs:
           url="https://github.com/ivan-s-2001/klips/releases/download/v$VERSION/Klips-$VERSION.apk"
           jq -n --argjson versionCode "$CODE" --arg versionName "$VERSION" --arg url "$url" --arg sha256 "$sha" --argjson size "$size" --arg certificateSha256 "$cert" '{versionCode:$versionCode,versionName:$versionName,url:$url,sha256:$sha256,size:$size,certificateSha256:$certificateSha256,packageName:"app.falseheat.clips",channel:"stable"}' > "$work/result/update.json"
           (cd "$work/result" && sha256sum ./*.apk update.json > SHA256SUMS)
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Клипс $VERSION" --notes "Черновик. Перед публикацией проверьте соответствующие исходники и лицензии бинарных зависимостей." "$apk" "$work/result/update.json" "$work/result/SHA256SUMS" licenses/native-sources.json THIRD_PARTY.md
+          if [[ "$PUBLIC_SOURCE_VERIFIED" == "true" ]]; then
+            sourceDir="$RUNNER_TEMP/klips-reviewed-source"
+            notes="Подписанный выпуск. Соответствующие исходники: https://github.com/ivan-s-2001/klips/releases/tag/$SOURCE_TAG . Проверенный комплект также приложен."
+            extras=("$sourceDir/SOURCE-COMPLETE.json")
+            while IFS= read -r part; do extras+=("$sourceDir/$part"); done < "$sourceDir/parts.txt"
+          else
+            notes="Закрытый черновик владельца. Автообновление из приватного репозитория не доступно без отдельно согласованной авторизации. Публичный выпуск требует полного комплекта соответствующих исходников."
+            extras=()
+          fi
+          # Never publish an unsigned or unreviewed item; create a draft first and verify hosted bytes.
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Клипс $VERSION" --notes "$notes" "$apk" "$work/result/update.json" "$work/result/SHA256SUMS" licenses/native-sources.json THIRD_PARTY.md "${extras[@]}"
+          hosted="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$VERSION\")")"
+          [[ "$(jq -er .draft <<< "$hosted")" == "true" ]]
+          hostedApk="$(jq -er --arg name "Klips-$VERSION.apk" '.assets[] | select(.name == $name)' <<< "$hosted")"
+          [[ "$(jq -er .size <<< "$hostedApk")" == "$size" && "$(jq -er .digest <<< "$hostedApk")" == "sha256:$sha" ]]
+          if [[ "$PUBLISH" == "true" ]]; then
+            [[ "$PUBLIC_SOURCE_VERIFIED" == "true" && "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "false" ]]
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi

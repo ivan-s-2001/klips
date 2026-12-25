@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 /** Private durable queue. No source cookies, accounts, credentials or logs are stored. */
-internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 3) {
+internal class ClipStore private constructor(context: Context) : SQLiteOpenHelper(context, "clips.db", null, 4) {
     private val _changes = MutableStateFlow(0L)
     val changes = _changes.asStateFlow()
     override fun onCreate(db: SQLiteDatabase) {
@@ -18,7 +18,7 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, quality TEXT NOT NULL,
             state TEXT NOT NULL, progress INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
             uri TEXT, error TEXT, file_name TEXT, silent INTEGER NOT NULL DEFAULT 0, title TEXT, duration_seconds INTEGER NOT NULL DEFAULT 0,
-            width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0)""")
+            width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, share_pending INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("CREATE INDEX clips_state ON clips(state, created)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -29,13 +29,14 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
             db.execSQL("ALTER TABLE clips ADD COLUMN width INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE clips ADD COLUMN height INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 4) db.execSQL("ALTER TABLE clips ADD COLUMN share_pending INTEGER NOT NULL DEFAULT 0")
     }
     private fun changed() { _changes.value = _changes.value + 1 }
 
     private fun Cursor.record(): ClipRecord = ClipRecord(
         getString(0), ClipLink(getString(1), ClipPlatform.valueOf(getString(2))),
         Quality.valueOf(getString(3)), ClipState.valueOf(getString(4)), getInt(5),
-        getLong(6), getLong(7), getString(8), getString(9)?.let(ClipError::valueOf), getString(10), getInt(11) != 0, getString(12), getInt(13), getInt(14), getInt(15)
+        getLong(6), getLong(7), getString(8), getString(9)?.let(ClipError::valueOf), getString(10), getInt(11) != 0, getString(12), getInt(13), getInt(14), getInt(15), getInt(16) != 0
     )
 
     @Synchronized fun all(): List<ClipRecord> =
@@ -47,18 +48,22 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
         readableDatabase.rawQuery("SELECT * FROM clips WHERE id=?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.record() else null }
 
     /** Repeated taps or shares while the same clip is active reuse the existing request. */
-    @Synchronized fun create(link: ClipLink, quality: Quality): String {
+    @Synchronized fun create(link: ClipLink, quality: Quality, sharePending: Boolean = false): String {
         check((parseSharedClip(link.url) as? LinkResult.Accepted)?.link == link)
         val current = readableDatabase.rawQuery(
             "SELECT id FROM clips WHERE url=? AND quality=? AND state IN ('QUEUED','ACTIVE','PUBLISHING') LIMIT 1",
             arrayOf(link.url, quality.name)
         ).use { if (it.moveToFirst()) it.getString(0) else null }
-        if (current != null) return current
+        if (current != null) {
+            if (sharePending && find(current)?.sharePending != true)
+                mutate(current, setOf(ClipState.QUEUED, ClipState.ACTIVE, ClipState.PUBLISHING), ContentValues().apply { put("share_pending", 1) })
+            return current
+        }
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         writableDatabase.insertOrThrow("clips", null, ContentValues().apply {
             put("id", id); put("url", link.url); put("platform", link.platform.name); put("quality", quality.name)
-            put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now)
+            put("state", ClipState.QUEUED.name); put("progress", -1); put("created", now); put("updated", now); put("share_pending", if (sharePending) 1 else 0)
         })
         changed()
         return id
@@ -114,6 +119,10 @@ internal class ClipStore private constructor(context: Context) : SQLiteOpenHelpe
 
     @Synchronized fun retry(id: String): Boolean = mutate(id, setOf(ClipState.FAILED, ClipState.CANCELED), ContentValues().apply {
         put("state", ClipState.QUEUED.name); put("progress", -1); putNull("error"); putNull("uri"); putNull("file_name"); put("silent", 0)
+    })
+
+    @Synchronized fun markShareOpened(id: String): Boolean = mutate(id, setOf(ClipState.DONE), ContentValues().apply {
+        put("share_pending", 0)
     })
 
     /** Remove history only. Never delete a published video from the user's gallery. */

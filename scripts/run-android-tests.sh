@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs only instrumented synthetic test content on the disposable CI emulator.
 set -uo pipefail
+adb install -r -t receiver-test/build/outputs/apk/debug/receiver-test-debug.apk || exit 1
 ./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
 result=$?
 screens="$RUNNER_TEMP/klips-screenshots"

@@ -1,0 +1,79 @@
+name: Проверка обновления APK с сохранением данных
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Две версии стабильного package с одной временной подписью
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sdkmanager "build-tools;37.0.0"
+          umask 077
+          dir="$RUNNER_TEMP/klips-upgrade"
+          mkdir -p "$dir"
+          # Fixed older source revision: DB schema v3, prior to background share migration.
+          git worktree add --detach "$dir/old" 0e415f00ea6cae97a02e7b53eecd39f63637990b
+          (cd "$dir/old" && KLIPS_VERSION_CODE=100 KLIPS_VERSION_NAME=0.1.0 ./gradlew --no-configuration-cache :app:assembleRelease)
+          KLIPS_VERSION_CODE=101 KLIPS_VERSION_NAME=0.1.1 KLIPS_TEST_RELEASE=true ./gradlew --no-configuration-cache :app:assembleRelease :app:assembleReleaseAndroidTest
+          # Ephemeral test identity only. Never used for a distributed stable release.
+          pass="$(openssl rand -hex 24)"
+          export TEMP_KEY_PASS="$pass"
+          keytool -genkeypair -alias upgrade-test -keyalg RSA -keysize 3072 -validity 3 -storetype PKCS12 \
+            -keystore "$dir/ephemeral.p12" -storepass "$pass" -keypass "$pass" -dname "CN=Klips CI upgrade test" >/dev/null 2>&1
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          sign() {
+            local input="$1" out="$2"
+            "$bt/zipalign" -f -P 16 4 "$input" "$dir/aligned.apk"
+            "$bt/apksigner" sign --ks "$dir/ephemeral.p12" --ks-key-alias upgrade-test --ks-pass env:TEMP_KEY_PASS --key-pass env:TEMP_KEY_PASS --out "$out" "$dir/aligned.apk"
+            "$bt/apksigner" verify --print-certs "$out"
+          }
+          sign "$dir/old/app/build/outputs/apk/release/app-release-unsigned.apk" "$dir/old.apk"
+          sign app/build/outputs/apk/release/app-release-unsigned.apk "$dir/new.apk"
+          testapk="$(find app/build/outputs/apk/androidTest/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -f "$testapk"
+          sign "$testapk" "$dir/test.apk"
+          "$bt/aapt2" dump badging "$dir/old.apk" | grep -F "package: name='app.falseheat.clips' versionCode='100'"
+          "$bt/aapt2" dump badging "$dir/new.apk" | grep -F "package: name='app.falseheat.clips' versionCode='101'"
+          test "$("$bt/apksigner" verify --print-certs "$dir/old.apk" | grep 'certificate SHA-256 digest')" = "$("$bt/apksigner" verify --print-certs "$dir/new.apk" | grep 'certificate SHA-256 digest')"
+          rm -f "$dir/ephemeral.p12" "$dir/aligned.apk"
+          git worktree remove --force "$dir/old"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4G
+          ram-size: 2048M
+          emulator-boot-timeout: 180
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/test-stable-upgrade.sh
+      - name: Удалить временные подписанные APK
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/klips-upgrade"

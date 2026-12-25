@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Klips"
 include(":app")
+include(":receiver-test")

@@ -129,7 +129,8 @@ class ShareResultActivity : ComponentActivity() {
             val row = ClipStore.get(applicationContext).find(id)
             runOnUiThread {
                 if (!isFinishing && row?.state == ClipState.DONE && row.uri != null) {
-                    if (!ClipGallery.share(this, Uri.parse(row.uri))) Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
+                    if (ClipGallery.share(this, Uri.parse(row.uri))) ClipQueue.markShareOpened(this, row.id)
+                    else Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
                 }
                 finish()
             }
@@ -260,7 +261,7 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
                 scope.launch {
                     try {
                         saveConsent(context, agreed)
-                        val id = ClipQueue.add(context, link, selectedQuality)
+                        val id = ClipQueue.add(context, link, selectedQuality, sharePending = share)
                         consentVisible = false
                         onQueued(id)
                         if (!share) text = ""
@@ -293,7 +294,7 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
         if (autoOpen && lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && row?.state == ClipState.DONE && row.uri != null && !row.silent) {
             autoOpen = false
             if (ClipGallery.share(context, Uri.parse(row.uri))) {
-                context.getSystemService(NotificationManager::class.java).cancel((row.id.hashCode() and 0x7fffffff).coerceAtLeast(1) xor 0x20000000)
+                ClipQueue.markShareOpened(context, row.id)
                 close()
             }
         }
@@ -357,7 +358,7 @@ internal fun ClipItem(row: ClipRecord, compact: Boolean = false, onOpen: () -> U
                 when (row.state) {
                     ClipState.DONE -> {
                         Button(onClick = {
-                            if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) onOpen()
+                            if (row.uri?.let { ClipGallery.share(context, Uri.parse(it)) } == true) { ClipQueue.markShareOpened(context, row.id); onOpen() }
                             else Toast.makeText(context, "Видео больше не доступно в галерее.", Toast.LENGTH_SHORT).show()
                         }) { Text(if (row.silent) "Поделиться без звука" else "Поделиться") }
                         if (!compact) TextButton(onClick = { row.uri?.let { ClipGallery.open(context, Uri.parse(it)) } }) { Text("Открыть") }

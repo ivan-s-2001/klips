@@ -28,7 +28,7 @@ jobs:
         with:
           cache-read-only: true
       - run: python3 scripts/check_manifest.py
-      - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :receiver-test:assembleDebug
       - run: python3 scripts/test_local_engine.py app/build/generated/engine/yt-dlp
       - name: Закрытый черновик для проверки владельцем
         id: candidate
@@ -53,27 +53,6 @@ jobs:
           fi
           [[ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$apk" "$RUNNER_TEMP/klips-candidate/SHA256SUMS" licenses/native-sources.json licenses/yt-dlp-ejs-NOTICES.txt THIRD_PARTY.md
-      - name: Удалить три невалидных диагностических PNG из старого закрытого черновика
-        if: success() && github.repository == 'ivan-s-2001/klips' && github.event.repository.private && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == "true" ]]
-          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/497143474")"
-          [[ "$(jq -er .id <<< "$release")" == "497143474" ]]
-          [[ "$(jq -er .draft <<< "$release")" == "true" ]]
-          [[ "$(jq -er .tag_name <<< "$release")" == "candidate-132f875d2076f4d6c6b3e267a7279257c604d402" ]]
-          digest="sha256:63a16cee53088d34745e933faca173ce547502c43c247d7e27dd22f9abe3b8e5"
-          for entry in "939699681:add-link.png" "939699771:gallery.png" "939699846:share-target.png"; do
-            id="${entry%%:*}"; name="${entry#*:}"
-            asset="$(jq -c --argjson id "$id" '.assets[] | select(.id == $id)' <<< "$release")"
-            [[ -n "$asset" ]] || continue
-            [[ "$(jq -er .name <<< "$asset")" == "$name" && "$(jq -er .size <<< "$asset")" == "51" && "$(jq -er .digest <<< "$asset")" == "$digest" ]]
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-            printf 'Removed invalid diagnostic %s (ID %s)\n' "$name" "$id"
-          done
       - name: Освободить место для тестового Android на одноразовом runner
         run: |
           df -h "$HOME"

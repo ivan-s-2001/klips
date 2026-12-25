@@ -84,6 +84,7 @@ val prepareEngine = tasks.register("prepareEngine") {
 
 android {
     namespace = "app.falseheat.clips"
+    if (System.getenv("KLIPS_TEST_RELEASE") == "true") testBuildType = "release"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "app.falseheat.clips"

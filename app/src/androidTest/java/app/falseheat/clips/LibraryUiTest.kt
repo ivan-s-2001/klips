@@ -74,6 +74,42 @@ class LibraryUiTest {
             source.delete()
         }
     }
+    @Test fun deniedNotificationShowsUnsentBackgroundClipUntilUserOpensChooser() {
+        compose.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse("Clean emulator should not grant notification permission before user authorization", downloadNotificationsAvailable(context))
+        val store = ClipStore.get(context)
+        saveConsent(context, false)
+        val source = File.createTempFile("klips-background-", ".mp4", context.cacheDir)
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-tone.mp4").use { input ->
+            source.outputStream().use { input.copyTo(it) }
+        }
+        val link = (parseSharedClip("https://youtu.be/abcd1234efg") as LinkResult.Accepted).link
+        val id = store.create(link, Quality.AUTO, sharePending = true)
+        val reservation = ClipGallery.reserve(context.contentResolver, "Klips-Background.mp4")
+        try {
+            assertTrue(store.activate(id))
+            assertTrue(store.publishing(id, reservation.uri.toString(), reservation.displayName, false, "Фоновый ролик", 1, 160, 90))
+            runBlocking { ClipGallery.copy(context.contentResolver, reservation.uri, source) }
+            assertTrue(store.commit(id, reservation.uri.toString()) { ClipGallery.publish(context.contentResolver, reservation.uri) })
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Готово к отправке").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("pending-share-$id").assertExists()
+            assertTrue(requireNotNull(store.find(id)).sharePending) // no automatic background Activity
+            compose.onNodeWithTag("pending-share-$id").performClick()
+            val until = System.currentTimeMillis() + 10_000
+            while (store.find(id)?.sharePending == true && System.currentTimeMillis() < until) Thread.sleep(100)
+            assertFalse(requireNotNull(store.find(id)).sharePending)
+            // Do not select any external target. Close the system chooser only.
+            val shell = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input keyevent KEYCODE_BACK")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(shell).use { it.readBytes() }
+            compose.waitForIdle()
+        } finally {
+            cleanupTestMedia(context.contentResolver, reservation.uri)
+            store.find(id)?.let { if (!it.state.terminal) store.cancel(id); store.forget(id) }
+            source.delete()
+        }
+    }
+
     private data class VisualFixture(val file: String, val title: String, val width: Int, val height: Int, val duration: Int)
 
     @Test fun galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios() {

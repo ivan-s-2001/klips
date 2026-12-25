@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -37,6 +38,12 @@ private fun workName(id: String) = "clip:$id"
 internal fun hasConsent(context: Context): Boolean = context.getSharedPreferences("preferences", Context.MODE_PRIVATE).getBoolean("rights", false)
 internal fun saveConsent(context: Context, accepted: Boolean) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().putBoolean("rights", accepted).apply() }
 
+internal fun downloadNotificationsAvailable(context: Context): Boolean {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    return NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
 internal object ClipQueue {
     private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     fun enqueue(context: Context, id: String, replace: Boolean = false) {
@@ -47,9 +54,9 @@ internal object ClipQueue {
         WorkManager.getInstance(context).enqueueUniqueWork(workName(id), if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, work)
     }
 
-    suspend fun add(context: Context, link: ClipLink, quality: Quality): String = withContext(Dispatchers.IO) {
+    suspend fun add(context: Context, link: ClipLink, quality: Quality, sharePending: Boolean = false): String = withContext(Dispatchers.IO) {
         check(hasConsent(context))
-        val id = ClipStore.get(context).create(link, quality)
+        val id = ClipStore.get(context).create(link, quality, sharePending)
         enqueue(context, id)
         id
     }
@@ -59,13 +66,25 @@ internal object ClipQueue {
         ClipStore.get(context).all().filter { !it.state.terminal }.forEach { enqueue(context, it.id) }
     }
 
+    fun markShareOpened(context: Context, id: String) {
+        val app = context.applicationContext
+        queueScope.launch {
+            if (ClipStore.get(app).markShareOpened(id))
+                app.getSystemService(NotificationManager::class.java).cancel(notificationId(id) xor 0x20000000)
+        }
+    }
+
     fun revokeConsent(context: Context) {
         val app = context.applicationContext
         saveConsent(app, false)
         // Process-owned scope: leaving Settings must not cancel the user's revoke operation.
         queueScope.launch {
-            ClipStore.get(app).all().filter { !it.state.terminal }.forEach { row ->
-                if (!hasConsent(app)) cancel(app, row.id)
+            val store = ClipStore.get(app)
+            store.all().forEach { row ->
+                if (!hasConsent(app)) {
+                    if (!row.state.terminal) cancel(app, row.id)
+                    else if (row.state == ClipState.DONE && row.sharePending) markShareOpened(app, row.id)
+                }
             }
         }
     }
@@ -110,11 +129,6 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         val id = inputData.getString("id") ?: return@withLock Result.failure()
         val initial = withContext(Dispatchers.IO) { db.find(id) } ?: return@withLock Result.success()
         if (initial.state.terminal) return@withLock Result.success()
-        if (!hasConsent(ctx)) {
-            withContext(Dispatchers.IO) { db.fail(id, ClipError.UNAVAILABLE) }
-            return@withLock Result.success()
-        }
-
         // Recover partial/visible publication after process death. Never delete visible gallery media.
         if (initial.state == ClipState.PUBLISHING && initial.uri != null) {
             val uri = Uri.parse(initial.uri)
@@ -128,6 +142,15 @@ class ClipWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
                 ClipGallery.deletePending(resolver, uri)
                 db.queuedAgain(id)
             }
+        }
+
+        if (!hasConsent(ctx)) {
+            withContext(Dispatchers.IO) {
+                db.find(id)?.uri?.let { ClipGallery.deletePending(resolver, Uri.parse(it)) }
+                db.fail(id, ClipError.UNAVAILABLE)
+                File(ctx.cacheDir, "clips/$id").deleteRecursively()
+            }
+            return@withLock Result.success()
         }
 
         val active = withContext(Dispatchers.IO) { db.activate(id) }

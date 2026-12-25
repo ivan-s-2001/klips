@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,6 +201,11 @@ internal fun LibraryHome(notifications: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, query: String, sort: VideoSort, onAdd: () -> Unit, showQueue: () -> Unit) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val noNotifications = remember(lifecycle, records) { !downloadNotificationsAvailable(context) }
+    val pendingShare = records.firstOrNull { it.state == ClipState.DONE && it.sharePending && it.uri != null }.takeIf { noNotifications }
     val visible = remember(records, query, sort) { libraryVideos(records, query, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
     val active = records.count { !it.state.terminal }
@@ -210,9 +216,10 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 16.dp
     ) {
-        if (updater.candidate != null || updater.message != null || active > 0) item(span = StaggeredGridItemSpan.FullLine) {
+        if (updater.candidate != null || updater.message != null || active > 0 || pendingShare != null) item(span = StaggeredGridItemSpan.FullLine) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (updater.candidate != null || updater.message != null) UpdateCard(updater)
+                pendingShare?.let { PendingShareCard(it) }
                 if (active > 0) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = showQueue)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +239,31 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             }
         }
         items(visible, key = { it.id }) { row -> VideoTile(row) }
+    }
+}
+
+@Composable
+private fun PendingShareCard(record: ClipRecord) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (record.silent) "Источник без звука" else "Готово к отправке",
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(record.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = {
+                val uri = record.uri?.let(Uri::parse) ?: return@TextButton
+                scope.launch {
+                    val present = withContext(Dispatchers.IO) { ClipGallery.pending(context.contentResolver, uri) == false }
+                    if (present && ClipGallery.share(context, uri)) ClipQueue.markShareOpened(context, record.id)
+                    else Toast.makeText(context, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+                }
+            }, modifier = Modifier.testTag("pending-share-${record.id}")) {
+                Text(if (record.silent) "Отправить без звука" else "Поделиться")
+            }
+        }
     }
 }
 
@@ -310,7 +342,7 @@ private fun VideoTile(record: ClipRecord) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Открыть") }, enabled = exists, onClick = { menu = false; open() })
                     DropdownMenuItem(text = { Text(if (record.silent) "Поделиться без звука" else "Поделиться") }, enabled = exists,
-                        onClick = { menu = false; record.uri?.let { ClipGallery.share(context, Uri.parse(it)) } })
+                        onClick = { menu = false; record.uri?.let { if (ClipGallery.share(context, Uri.parse(it))) ClipQueue.markShareOpened(context, record.id) } })
                     DropdownMenuItem(text = { Text("Удалить", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
