@@ -37,10 +37,12 @@ jobs:
           export COMBINED_X86=66c2b42861936ed253beef08e80a476b01d29e07
           export FOCUS_RUN=51857056404
           export COMBINED_RUN=51858329294
-          export PLAYER_FOCUS_RUN=51863790509
-          export PLAYER_FOCUS_X86=c4c93a6854fab5c6a3ace5fa6d92826e46b3cb16
-          git fetch --no-tags --depth=1 origin "2d17cf9f4a11e49393861f6b328392fa0b4fa160" "$prior_prod" "$focus_prod" "$combined_baseline" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86"
-          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$combined_baseline $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $GITHUB_SHA";do
+          export PLAYER_DEFAULT_RUN=51863932978
+          export PLAYER_DEFAULT_X86=bbe9f1bbf2e66a8d99d2ee6cc12972f4cc50ac56
+          export PLAYER_FOCUS_RUN=51865126607
+          export PLAYER_FOCUS_X86=14fbd8f679ae9bf998956bbab751877fdb712ec2
+          git fetch --no-tags --depth=1 origin "2d17cf9f4a11e49393861f6b328392fa0b4fa160" "$prior_prod" "$focus_prod" "$combined_baseline" "$final_prod" "$PRIOR_X86" "$FOCUSED_X86" "$COMBINED_X86" "$PLAYER_FOCUS_X86" "$PLAYER_DEFAULT_X86"
+          for pair in "$prior_prod $PRIOR_X86" "$focus_prod $FOCUSED_X86" "$combined_baseline $COMBINED_X86" "$final_prod $PLAYER_FOCUS_X86" "$final_prod $PLAYER_DEFAULT_X86" "$final_prod $GITHUB_SHA";do
             read -r source tested <<< "$pair"
             git diff --exit-code "$source" "$tested" -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
           done
@@ -65,6 +67,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/51855159288" | jq -e --arg sha "$PRIOR_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FOCUS_RUN" | jq -e --arg sha "$FOCUSED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMBINED_RUN" | jq -e --arg sha "$COMBINED_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_DEFAULT_RUN" | jq -e --arg sha "$PLAYER_DEFAULT_X86" '.conclusion=="failure" and .head_sha==$sha' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYER_FOCUS_RUN" | jq -e --arg sha "$PLAYER_FOCUS_X86" '.conclusion=="success" and .head_sha==$sha' >/dev/null
           out="$RUNNER_TEMP/combined-x86-evidence";mkdir "$out"
           while read -r rid aid size sha name;do
@@ -122,6 +125,12 @@ jobs:
           497801298 943167546 1026 bcc68945e93f2209d81394760341e09b0b974775bc992cc8e6753756d7a6e518 upgrade-installed-new-cert.txt
           497801298 943167971 65 ebc53b71a5149e8dabbcde148dff2b7b11be7550c580591e667f9133a13c82d1 upgrade-test-digest.txt
           497801298 943167690 1026 bcc68945e93f2209d81394760341e09b0b974775bc992cc8e6753756d7a6e518 upgrade-installed-test-cert.txt
+          497832161 943337827 789 7dfeb3ab6358090f69a22c41ddd6b84180863bca597fb41888578feebaffceb1 reels-controls-default.txt
+          497832161 943337469 34269 e97fce43aa3ce2c82091eeedd931c459a6b30ed9b3393a8dabdd8e43d3799e7c reels-controls-default-boost.png
+          497832161 943337644 39099 0746bb5d61beded8a080831b2ed1d1a4a931d7bd06ba922895328f75bec0e305 reels-controls-default-paused-seek.png
+          497832161 943337742 34158 03a5be54743300d8bf44eb6060c7586b81b38d160f690d3a3911b0453aea224a reels-controls-default.png
+          497832161 943338168 52806 7bbb0979c4a2309ba0a84915a7238729258673a0e17db3c6f97b1967c0d4e6ae reels-controls-rotated.png
+          497832161 943337566 307 78348f93364920c7089852da954d0ad9a3eee50946bf81fd249852a27c3a305a reels-controls-default-gesture.txt
           __EXACT_PLAYER_FOCUS_ASSET_PINS__
           ASSETS
           python3 scripts/verify-combined-018-results.py "$out" "$RUNNER_TEMP/klips-018-x86-results.json"
