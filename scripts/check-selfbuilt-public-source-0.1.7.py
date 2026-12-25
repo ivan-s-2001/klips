@@ -34,7 +34,10 @@ for item in m['sourceParts']+m['supplementalParts']:
     path=a.parts/n
     file_check(path,item['size'],item['sha256'])
     parts[n]=path
-assert set(parts)=={'source-native-arm64.tar.gz','source-app-0.1.7.tar.gz','source-graphics-java.tar.gz','source-release-licenses.tar.gz','SOURCE-MANIFEST.json','NATIVE-PACKAGING-REVIEW.json','GRAPHICS-JAVA-SOURCE-REVIEW.json','RELEASE-JAVA-RUNTIME-GRAPH.json','COMBINED-X86-RESULTS.json'}
+assert set(parts)=={'source-native-arm64.tar.gz','source-app-0.1.7.tar.gz','source-graphics-java.tar.gz','source-release-licenses.tar.gz','SOURCE-MANIFEST.json','NATIVE-PACKAGING-REVIEW.json','GRAPHICS-JAVA-SOURCE-REVIEW.json','RELEASE-JAVA-RUNTIME-GRAPH.json','COMBINED-X86-RESULTS.json','UNIT-TESTS.json'}
+unit=json.loads(parts['UNIT-TESTS.json'].read_bytes())
+assert unit['tests']==m['technicalReview']['armJVMTestsPassed']==28 and unit['failures']==unit['errors']==unit['skipped']==0
+assert unit['variant']=='debug' and unit['releaseLintAndAssembly']=='separate-required-tasks'
 combined=json.loads(parts['COMBINED-X86-RESULTS.json'].read_bytes())
 assert combined['actualAndroidInstrumentation'] is True and combined['expected']==combined['passed']==37 and combined['failed']==0
 assert combined['priorPassedCases']==33 and combined['focusedPassedCases']==4

@@ -17,7 +17,7 @@
     "releaseRuntimeGraphComponents": 115,
     "x86AndroidExpectedTests": 37,
     "x86AndroidPassed": 37,
-    "armJVMTestsPassed": null,
+    "armJVMTestsPassed": 28,
     "actualARM64RuntimeVerified": false,
     "publicReleaseAllowed": false,
     "legacyNativeAarNotShipped": true,
@@ -125,6 +125,13 @@
       "sha256": "d1f055c97f0fd8807b8f2e1bf6ae06c0b6aaab466461169f7dedef29de649baa",
       "draftId": 497748729,
       "assetId": 942892494
+    },
+    {
+      "name": "UNIT-TESTS.json",
+      "size": 143,
+      "sha256": "13497f9361cb43263df39382c39f61961895c470782f652fd8656f65e509394f",
+      "draftId": 497748729,
+      "assetId": 942893544
     }
   ],
   "appGitBlobs": {
