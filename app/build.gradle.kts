@@ -137,3 +137,6 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Per-variant exact runtime dependency license and notice assets.
+apply(from = rootProject.file("gradle/runtime-notices.gradle"))
