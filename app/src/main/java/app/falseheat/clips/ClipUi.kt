@@ -161,7 +161,8 @@ internal fun Header(subtitle: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> Unit, onQueued: (String) -> Unit) {
+internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> Unit,
+    onClose: (() -> Unit)? = null, onQueued: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -177,7 +178,10 @@ internal fun DownloadForm(initial: String, share: Boolean, notifications: () -> 
     val selectedQuality = Quality.valueOf(quality)
     LaunchedEffect(Unit) { submitting = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!share) Text("Скачать и поделиться", style = Omb.text.sheetTitle)
+        if (!share) {
+            if (onClose != null) KlipsSheetHeader("Скачать и поделиться", onClose)
+            else Text("Скачать и поделиться", style = Omb.text.sheetTitle)
+        }
         if (!share || link == null) {
             TextField(
                 value = text,
@@ -294,7 +298,7 @@ private fun ShareScreen(shared: String, close: () -> Unit, notifications: () -> 
             else if (row != null) {
                 val status = when (row.state) {
                     ClipState.QUEUED -> "Подготовка"
-                    ClipState.ACTIVE -> if (row.progress >= 100) "Обработка видео и звука" else if (row.progress >= 0) "Загрузка · ${row.progress}%" else "Загрузка"
+                    ClipState.ACTIVE -> if (row.progress >= 100) "Сохраняем видео" else if (row.progress >= 0) "Загрузка · ${row.progress}%" else "Загрузка"
                     ClipState.PUBLISHING -> "Сохраняем видео"
                     ClipState.DONE -> if (row.silent) "Источник только без звука" else "Готово"
                     ClipState.FAILED -> row.error?.label ?: "Не удалось скачать видео"

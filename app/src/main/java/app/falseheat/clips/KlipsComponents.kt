@@ -132,3 +132,14 @@ internal fun KlipsAdaptiveActionRow(modifier: Modifier = Modifier,
         }
     }
 }
+
+@Composable
+internal fun KlipsSheetHeader(title: String, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = KlipsSpace.touch), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, modifier = Modifier.weight(1f).semantics { heading() }, style = Omb.text.sheetTitle, color = Omb.colors.text)
+        androidx.compose.material3.IconButton(onClick = onClose) {
+            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close),
+                contentDescription = "Закрыть добавление ссылки")
+        }
+    }
+}
