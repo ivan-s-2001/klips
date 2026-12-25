@@ -272,6 +272,13 @@ class NotificationShareTest {
             val pending = requireNotNull(notification.contentIntent)
             if (Build.VERSION.SDK_INT >= 31) assertTrue("Notification must target an Activity directly", pending.isActivity)
             assertNotNull(notification.actions?.firstOrNull { it.title.toString() == "Поделиться видео" })
+            // Worker posts completion before finally/foreground bookkeeping is done.
+            // Wait before opening SystemUI so the physical target is not shifted by
+            // WorkManager's transient internal foreground notification.
+            awaitTerminalWork(row.id)
+            waitFor("WorkManager still posting a transient internal notification") {
+                manager.activeNotifications.map { it.id } == listOf(notificationCompletionId(row.id))
+            }
             val actualResponse = "app.falseheat.clips.receiver.RESULT.NOTIFICATION"
             val received = AtomicReference<Intent?>()
             val delivered = CountDownLatch(1)

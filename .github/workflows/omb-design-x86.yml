@@ -1,4 +1,4 @@
-name: Клипс — OpenMemeBand DS real Android visual and UX verification
+name: Клипс — DS visuals and terminal worker notification verification
 on:
   push:
     branches: [test/omb-design-x86]
@@ -153,7 +153,11 @@ jobs:
           emulator-boot-timeout: 300
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/test-notification-share-x86.sh && bash scripts/test-omb-design-x86.sh
+          script: |
+            notif=0; bash scripts/test-notification-share-x86.sh || notif=$?
+            design=0; bash scripts/test-omb-design-x86.sh || design=$?
+            echo "NOTIFICATION_EXIT=$notif DESIGN_EXIT=$design"
+            test "$notif" = 0 && test "$design" = 0
       - name: Print actual test case results, fail closed on missing
         if: always() && !cancelled()
         env:
