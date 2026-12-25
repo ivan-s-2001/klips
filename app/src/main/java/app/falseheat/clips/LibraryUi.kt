@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -322,7 +323,15 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
     val sections = remember(visible, sort) { gallerySections(visible, sort) }
     val savedCount = records.count { it.state == ClipState.DONE }
     var dateLevel by rememberSaveable { mutableStateOf<String?>(null) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var bulkDelete by rememberSaveable { mutableStateOf(false) }
+    var bulkAlbum by rememberSaveable { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
+    val chosen=visible.filter{it.state==ClipState.DONE&&it.id in selection}
+    fun finishSelection(){ selecting=false;selection=arrayListOf() }
+    androidx.activity.compose.BackHandler(selecting){finishSelection()}
+    LaunchedEffect(visible.map{it.id}) { selection=ArrayList(selection.filter{id->visible.any{it.id==id&&it.state==ClipState.DONE}}) }
     Column(Modifier.fillMaxSize()) {
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = if (gridMode == GalleryGridMode.COMPACT) 105.dp
@@ -347,22 +356,67 @@ private fun VideoLibrary(records: List<ClipRecord>, updater: UpdateController, q
             }
             items(section.records, key = { it.id }) { row ->
                 if(row.state==ClipState.DONE) VideoTile(row, compact = gridMode == GalleryGridMode.COMPACT,
-                    open = { PlayerActivity.open(context, row.id, query, sort, filter) })
+                    open = { PlayerActivity.open(context, row.id, query, sort, filter) },
+                    selecting=selecting,selected=row.id in selection,onSelect={
+                        selection=ArrayList(if(row.id in selection)selection.filter{it!=row.id}else selection+row.id)
+                    })
                 else GalleryPendingTile(row,gridMode==GalleryGridMode.COMPACT)
             }
         }
     }
-    if(visible.isNotEmpty()&&sort!=VideoSort.TITLE) {
+    if(selecting) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+            Text("Выбрано: "+chosen.size,modifier=Modifier.weight(1f),style=Omb.text.cardTitle)
+            TextButton(onClick=::finishSelection){Text("Готово")}
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+            TextButton(enabled=chosen.isNotEmpty(),onClick={
+                val uris=chosen.mapNotNull{it.uri?.let(Uri::parse)}
+                if(uris.size==chosen.size&&ClipGallery.shareMultiple(context,uris))finishSelection()
+                else Toast.makeText(context,"Не удалось открыть выбранные видео",Toast.LENGTH_SHORT).show()
+            }){Text("Поделиться")}
+            TextButton(enabled=chosen.isNotEmpty(),onClick={bulkAlbum=true}){Text("В альбом")}
+            TextButton(enabled=chosen.isNotEmpty(),onClick={bulkDelete=true}){Text("Удалить",color=Omb.colors.error)}
+        }
+    } else if(visible.isNotEmpty()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,
             verticalAlignment=Alignment.CenterVertically) {
-            TimelineLevel.entries.reversed().forEach { level ->
+            if(sort!=VideoSort.TITLE)TimelineLevel.entries.reversed().forEach { level ->
                 TextButton(onClick={
                     if(level==TimelineLevel.ALL)scope.launch{gridState.animateScrollToItem(0)}
                     else dateLevel=level.name
                 }){Text(level.label,style=Omb.text.rowSub,color=if(level==TimelineLevel.ALL)Omb.colors.primary else Omb.colors.textSecondary)}
             }
+            if(visible.any{it.state==ClipState.DONE})TextButton(onClick={selecting=true}){Text("Выбрать")}
         }
     }
+    }
+    if(bulkDelete)AlertDialog(onDismissRequest={bulkDelete=false},title={Text("Удалить выбранные видео?")},
+        text={Text("Будут удалены из Клипса и галереи: ${chosen.size}.")},
+        confirmButton={TextButton(onClick={
+            val ids=chosen.map{it.id};bulkDelete=false
+            scope.launch {
+                val removed=ids.count{ClipGallery.deleteSaved(context,it)}
+                if(removed!=ids.size)Toast.makeText(context,"Удалено: $removed из ${ids.size}",Toast.LENGTH_SHORT).show()
+                finishSelection()
+            }
+        }){Text("Удалить",color=Omb.colors.error)}},
+        dismissButton={TextButton(onClick={bulkDelete=false}){Text("Отмена")}})
+    if(bulkAlbum) {
+        val albums=rememberAlbumData().albums
+        AlertDialog(onDismissRequest={bulkAlbum=false},title={Text("Добавить в альбом")},text={
+            Column(Modifier.verticalScroll(rememberScrollState())){
+                if(albums.isEmpty())Text("Сначала создайте альбом во вкладке «Альбомы».")
+                albums.forEach{album->TextButton(onClick={
+                    val ids=chosen.map{it.id}.toSet()
+                    scope.launch {
+                        val ok=withContext(Dispatchers.IO){ClipStore.get(context).updateAlbumMembers(album.id,ids,emptySet())}
+                        bulkAlbum=false
+                        if(ok)finishSelection() else Toast.makeText(context,"Не удалось добавить видео",Toast.LENGTH_SHORT).show()
+                    }
+                },modifier=Modifier.fillMaxWidth()){Text(album.name)}}
+            }
+        },confirmButton={TextButton(onClick={bulkAlbum=false}){Text("Закрыть")}})
     }
     val chosenLevel=dateLevel?.let{runCatching{TimelineLevel.valueOf(it)}.getOrNull()}
     if(chosenLevel!=null) {
@@ -462,7 +516,8 @@ internal object GalleryPreviews {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, removeFromAlbum: (() -> Unit)? = null) {
+internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, removeFromAlbum: (() -> Unit)? = null,
+    selecting:Boolean=false,selected:Boolean=false,onSelect:()->Unit={}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by rememberSaveable(record.id) { mutableStateOf(false) }
@@ -476,8 +531,8 @@ internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, r
     Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(if (compact) 3f/4f else record.aspectRatio)
         .clip(if (compact) KlipsShapes.mediaCompact else KlipsShapes.inner)
         .semantics { contentDescription = record.displayTitle + (if(record.silent) ", без звука" else "") + (if(preview?.exists == false) ", файл недоступен" else "") }
-        .combinedClickable(onClickLabel = "Открыть видео", onLongClickLabel = "Действия с видео",
-            onClick = { if (exists) open() }, onLongClick = { menu = true })) {
+        .combinedClickable(onClickLabel = if(selecting)"Выбрать видео" else "Открыть видео", onLongClickLabel = if(selecting)"Выбрать видео" else "Действия с видео",
+            onClick = { if(selecting)onSelect() else if (exists) open() }, onLongClick = { if(selecting)onSelect() else menu = true })) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (preview?.bitmap != null) Image(preview!!.bitmap!!.asImageBitmap(), contentDescription = null,
                     modifier = Modifier.fillMaxSize().testTag("thumbnail-${record.id}"), contentScale = ContentScale.Crop)
@@ -504,7 +559,10 @@ internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, r
                         style = Omb.text.meta.copy(fontFamily = Bricolage))
                 }
             }
-            if (record.silent) Surface(color = Color.Black.copy(alpha = .7f), shape = KlipsShapes.badge,
+            if(selecting)Surface(Modifier.align(Alignment.TopEnd).padding(5.dp),shape=CircleShape,color=Omb.colors.surface) {
+                Checkbox(checked=selected,onCheckedChange={onSelect()},modifier=Modifier.size(42.dp))
+            }
+            if (!selecting && record.silent) Surface(color = Color.Black.copy(alpha = .7f), shape = KlipsShapes.badge,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(23.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_muted), contentDescription = "Без звука", tint = Color.White, modifier = Modifier.size(15.dp))
