@@ -17,16 +17,22 @@ public final class ReceiveVideoActivity extends Activity {
         Intent incoming = getIntent();
         String action = incoming.getStringExtra("responseAction");
         String target = incoming.getStringExtra("responsePackage");
+        // The real system chooser cannot be given test-only extras. For the
+        // isolated x86 audit, report the actual received URI to its test app.
+        if (action == null && target == null && Intent.ACTION_SEND.equals(incoming.getAction())) {
+            action = "app.falseheat.clips.receiver.RESULT.NOTIFICATION";
+            target = "app.falseheat.clips.x86audit";
+        }
         if (action == null || !action.startsWith("app.falseheat.clips.receiver.RESULT.") ||
-                !("app.falseheat.clips.debug".equals(target) || "app.falseheat.clips".equals(target))) {
+                !("app.falseheat.clips.debug".equals(target) || "app.falseheat.clips".equals(target) || "app.falseheat.clips.x86audit".equals(target))) {
             finish();
             return;
         }
         boolean granted = false, audio = false, video = false;
         String error = "";
+        Uri uri = null;
         MediaExtractor extractor = new MediaExtractor();
         try {
-            Uri uri;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 uri = incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
             } else {
@@ -52,7 +58,8 @@ public final class ReceiveVideoActivity extends Activity {
         }
         Intent result = new Intent(action).setPackage(target)
                 .putExtra("granted", granted).putExtra("video", video).putExtra("audio", audio)
-                .putExtra("receiverUid", Process.myUid()).putExtra("error", error);
+                .putExtra("receiverUid", Process.myUid()).putExtra("error", error)
+                .putExtra("uri", uri == null ? null : uri.toString());
         sendBroadcast(result);
         finish();
     }
