@@ -560,6 +560,7 @@ private fun SettingsPage(updater: UpdateController,onHelp:()->Unit) {
                 if (agreed) TextButton(onClick = { agreed = false; ClipQueue.revokeConsent(context) }) { Text("Отозвать согласие") }
                 Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        CobaltSettingsGroup()
         KlipsGroup {
             Text("Поддерживаемые платформы",style=Omb.text.cardTitle)
             SupportedPlatformStrip()

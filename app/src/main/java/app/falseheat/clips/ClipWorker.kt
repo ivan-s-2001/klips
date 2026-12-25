@@ -64,7 +64,7 @@ internal object ClipQueue {
     fun addFromShare(context: Context, link: ClipLink, quality: Quality, requireNotifications: Boolean = true): String {
         check(hasConsent(context) && (!requireNotifications || downloadNotificationsAvailable(context)))
         val db = ClipStore.get(context)
-        val id = db.create(link, quality, sharePending = true)
+        val id = db.createRouted(link, quality, sharePending = true, cobaltEndpoint = CobaltPrefs.selected(context)?.value)
         try {
             // Post an immediate queue notification without waiting for network/worker scheduling.
             // Never replace an active job's progress with an indeterminate queued state.
@@ -84,7 +84,7 @@ internal object ClipQueue {
 
     suspend fun add(context: Context, link: ClipLink, quality: Quality, sharePending: Boolean = false): String = withContext(Dispatchers.IO) {
         check(hasConsent(context))
-        val id = ClipStore.get(context).create(link, quality, sharePending)
+        val id = ClipStore.get(context).createRouted(link, quality, sharePending, CobaltPrefs.selected(context)?.value)
         enqueue(context, id)
         id
     }
@@ -154,7 +154,7 @@ internal object ClipQueue {
         val db = ClipStore.get(context)
         val row = db.find(id) ?: return
         row.uri?.let { ClipGallery.deletePending(context.contentResolver, Uri.parse(it)) }
-        if (db.retry(id)) enqueue(context, id, true)
+        if (db.retryRouted(id,CobaltPrefs.selected(context)?.value)) enqueue(context, id, true)
     }
 }
 

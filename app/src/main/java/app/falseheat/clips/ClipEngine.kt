@@ -44,8 +44,9 @@ internal object ClipEngine {
         YoutubeDL.getInstance().execute(request, processId = "00000000-0000-0000-0000-000000000001", redirectErrorStream = false, callback = null).out.trim()
     }
 
-    suspend fun download(context: Context, record: ClipRecord, dir: File, update: (Int) -> Unit): DownloadedClip =
-        runInterruptible(Dispatchers.IO) {
+    suspend fun download(context: Context, record: ClipRecord, dir: File, update: (Int) -> Unit): DownloadedClip {
+        if(record.cobaltEndpoint!=null)return CobaltEngine.download(context,record,dir,update)
+        return runInterruptible(Dispatchers.IO) {
             try { init(context) } catch (e: Exception) { throw EngineFailure(e) }
             val validated = (parseSharedClip(record.link.url) as? LinkResult.Accepted)?.link
             require(validated == record.link)
@@ -92,8 +93,10 @@ internal object ClipEngine {
                 DownloadedClip(file, silent = true, title = title, tracks = tracks)
             }
         }
+    }
 
     fun stop(id: String) {
+        CobaltEngine.stop(id)
         if (runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false))
             runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
     }
@@ -144,6 +147,7 @@ private fun canRetryProgressive(error: Throwable): Boolean {
 internal fun classifyError(error: Throwable): ClipError {
     if (android.os.Build.VERSION.SDK_INT >= 31 && error is android.app.ForegroundServiceStartNotAllowedException)
         return ClipError.BACKGROUND_START
+    if (error is CobaltFailure) return error.reason
     if (error is EngineFailure) return ClipError.ENGINE
     if (error is NoPlayableVideo) return ClipError.UNSUPPORTED
     if (error is PublicAccessFailure) return error.reason
