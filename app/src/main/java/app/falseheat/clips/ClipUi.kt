@@ -59,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -105,6 +107,7 @@ internal class ShareFlowState : ViewModel() {
 class ShareActivity : ComponentActivity() {
     private val flowState by viewModels<ShareFlowState>()
     private var focused by mutableStateOf(false)
+    internal var cancelButtonBoundsForTest: androidx.compose.ui.geometry.Rect? = null
     internal fun shareVisibilityForTest(): String =
         "auto=${flowState.autoOpen}, focus=$focused/${hasWindowFocus()}, lifecycle=${lifecycle.currentState}, changing=$isChangingConfigurations, locked=${getSystemService(KeyguardManager::class.java).isDeviceLocked}"
     override fun onStop() {
@@ -367,7 +370,8 @@ private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: Strin
                     else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(if (downloadNotificationsAvailable(context)) "Можно закрыть: продолжим в фоне." else "Результат останется в галерее Клипса.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } },
-                            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("cancel-visible-download")) { Text("Отменить загрузку") }
+                            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("cancel-visible-download")
+                                .then(if(BuildConfig.DEBUG)Modifier.onGloballyPositioned{activity.cancelButtonBoundsForTest=it.boundsInWindow()}else Modifier)) { Text("Отменить загрузку") }
                     }
                 }
             } else LinearProgressIndicator(Modifier.fillMaxWidth())

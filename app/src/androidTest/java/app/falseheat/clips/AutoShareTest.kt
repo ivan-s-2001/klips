@@ -84,6 +84,21 @@ class AutoShareTest {
             val rect=android.graphics.Rect().also{node.getBoundsInScreen(it)}
             if(!rect.isEmpty){shell("input tap ${rect.centerX()} ${rect.centerY()}");return true}
         }
+        // UIAutomator can return no windows while the synthetic source app
+        // controls the task. Use the actual Compose layout's measured button
+        // bounds from the visible Activity, then a real physical input tap.
+        var measured:androidx.compose.ui.geometry.Rect?=null
+        instr.runOnMainSync {
+            val current=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<ShareActivity>().singleOrNull()
+            if(current!=null&&current.hasWindowFocus())measured=current.cancelButtonBoundsForTest
+        }
+        val actual=measured
+        if(actual!=null&&actual.width>0&&actual.height>0){
+            shell("input tap ${actual.center.x.toInt()} ${actual.center.y.toInt()}")
+            return true
+        }
         // Actual device hierarchy fallback; never guess button coordinates.
         shell("uiautomator dump /sdcard/klips-cancel-ui.xml")
         val xml=shell("cat /sdcard/klips-cancel-ui.xml")
