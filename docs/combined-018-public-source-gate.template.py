@@ -21,7 +21,7 @@ def file_check(path,size,digest):
     assert path.is_file() and not path.is_symlink() and path.stat().st_size==size,path
     with path.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==digest,path
 assert m['schemaVersion']==2 and m['architecture']=='selfbuilt-arm64-no-upstream-native-aar'
-assert m['appCommit']=='__EXACT_ARM_COMMIT__'
+assert m['appCommit']=='c04cbc035cfd84f5caf5ee20f0aaf29a87ced9f8'
 assert m['ownerReview'] is None and m['technicalReview']['publicReleaseAllowed'] is False
 assert m['technicalReview']['sourceArchiveChecks']==21 and m['technicalReview']['recipePatches']==3
 assert m['technicalReview']['nativeNoticeFiles']==34 and m['technicalReview']['embeddedReleaseDistinctNoticeEntries']==56
@@ -44,7 +44,7 @@ assert combined['apiLevel']==35 and combined['abi']=='x86_64'
 assert combined['priorIndependentRun']==51855159288 and combined['priorIndependentCommit']=='96e6f92ebb2fdb40d1764578737be9d6e5359c1a'
 assert combined['focusedUiRun']==51857056404 and combined['focusedUiCommit']=='bcda90fa37bedfbfceeb451ed307c37440520045'
 assert combined['combinedChangedRun']==51858329294 and combined['combinedChangedCommit']=='66c2b42861936ed253beef08e80a476b01d29e07'
-assert combined['playerFocusRun']==__EXACT_PLAYER_FOCUS_RUN__ and combined['playerFocusCommit']=='__EXACT_PLAYER_FOCUS_COMMIT__'
+assert combined['playerFocusRun']==51866020910 and combined['playerFocusCommit']=='f2bc5524a966816f9f2a0669bb0b7b6d8dac2f56'
 assert combined['playerDefaultRun']==51863932978 and combined['playerDefaultCommit']=='bbe9f1bbf2e66a8d99d2ee6cc12972f4cc50ac56'
 assert combined['playerDefaultCases']==1 and combined['playerFinalScopedCases']==1
 assert combined['playerSmallRun']==51865126607 and combined['playerSmallCommit']=='14fbd8f679ae9bf998956bbab751877fdb712ec2' and combined['playerSmallCases']==1
@@ -72,7 +72,7 @@ with tarfile.open(parts['source-app-0.1.8.tar.gz']) as t:
         else:raise RuntimeError('Unexpected source tar entry '+member.name)
         if rel=='gradlew.bat':b=b.replace(b'\r\n',b'\n')
         actual[rel]=hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
-assert actual==m['appGitBlobs'] and len(actual)==__EXACT_APP_GIT_BLOB_COUNT__
+assert actual==m['appGitBlobs'] and len(actual)==303
 assert 'scripts/strip-lzma-build-alias.py' in actual
 wrapper='app/src/main/java/com/yausername/youtubedl_android/YoutubeDL.kt'
 assert actual[wrapper]=='8b81137e718b4992ad7c3d31a764dbde197145f8'
