@@ -77,8 +77,8 @@ jobs:
           print("Six JNI hashes + 146 exact ELFs match independent local staging")
           PY
           # Packaging-only fix proven on Android 15 x86_64 15/15.
-          python3 scripts/strip-lzma-build-alias.py "$out" --expected-report-sha f14e6942f07632ccd15f3e06e05d1735352a56afb89159bebd8e08b578150ba1
-          printf '%s  %s\n' c50c8a4d5a676e4ce67763e0285e61ed4b72f8a95e648b66be0c7317455fd70a "$out/RUNTIME-REVIEW.json" | sha256sum -c -
+          python3 scripts/strip-lzma-build-alias.py "$out" --expected-report-sha 834cafbfa1bc85866c65e8e2932fe2a431c1f1f9e6f8675c615ab37552ecef51
+          printf '%s  %s\n' 9369a48054afb2a1d4344dd4695e74ee2bcef92130a45e730b3605aa05347682 "$out/RUNTIME-REVIEW.json" | sha256sum -c -
           python3 scripts/verify-staged-arm64-runtime.py "$out"
           echo "KLIPS_SELFBUILT_RUNTIME_DIR=$out" >> "$GITHUB_ENV"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
