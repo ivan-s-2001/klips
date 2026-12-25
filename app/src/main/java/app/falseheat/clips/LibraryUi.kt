@@ -120,6 +120,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
         }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val savedCount = records.count { it.state == ClipState.DONE }
     val preferences = remember(context) { context.getSharedPreferences("preferences", Context.MODE_PRIVATE) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -143,6 +144,11 @@ internal fun LibraryHome(notifications: () -> Unit) {
     fun setFilter(value: GalleryFilter) {
         filterName = value.name
         preferences.edit().putString("video_platform_filter", value.name).apply()
+    }
+    if(help) {
+        androidx.activity.compose.BackHandler { help=false }
+        WelcomeScreen(replay=true,onDone={help=false})
+        return
     }
     val focus = LocalFocusManager.current
     val searchFocus = remember { FocusRequester() }
@@ -264,7 +270,7 @@ internal fun LibraryHome(notifications: () -> Unit) {
                     onAdd = { adding = true }, showQueue = { pageName = LibraryPage.QUEUE.name })
                 LibraryPage.ALBUMS -> if(selectedAlbum==null) AlbumsOverview(albums){selectedAlbumKey=it} else AlbumDetailGrid(selectedAlbum)
                 LibraryPage.QUEUE -> QueuePage(records, onAdd = { adding = true })
-                LibraryPage.SETTINGS -> SettingsPage(updater)
+                LibraryPage.SETTINGS -> SettingsPage(updater,onHelp={help=true})
             }
         }
     }
@@ -439,7 +445,7 @@ internal fun VideoTile(record: ClipRecord, compact: Boolean, open: () -> Unit, r
         value = record.uri?.let { withContext(Dispatchers.IO) { GalleryPreviews.get(context, it) } }
     }
     val exists = preview?.exists == true
-    Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(if (compact) 1f else record.aspectRatio)
+    Box(Modifier.fillMaxWidth().testTag("video-${record.id}").aspectRatio(if (compact) 3f/4f else record.aspectRatio)
         .clip(if (compact) KlipsShapes.mediaCompact else KlipsShapes.inner)
         .semantics { contentDescription = record.displayTitle + (if(record.silent) ", без звука" else "") + (if(preview?.exists == false) ", файл недоступен" else "") }
         .combinedClickable(onClickLabel = "Открыть видео", onLongClickLabel = "Действия с видео",
@@ -514,7 +520,7 @@ private fun QueuePage(records: List<ClipRecord>, onAdd: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsPage(updater: UpdateController) {
+private fun SettingsPage(updater: UpdateController,onHelp:()->Unit) {
     val context = LocalContext.current
     val theme by remember(context) { ThemePrefs.flow(context) }.collectAsStateWithLifecycle()
     var agreed by remember { mutableStateOf(hasConsent(context)) }
@@ -553,6 +559,11 @@ private fun SettingsPage(updater: UpdateController) {
                 Text("Только свои ролики или с разрешением. Исходные отметки сохраняются.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (agreed) TextButton(onClick = { agreed = false; ClipQueue.revokeConsent(context) }) { Text("Отозвать согласие") }
                 Text("Папка Movies/Клипс", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        KlipsGroup {
+            Text("Поддерживаемые платформы",style=Omb.text.cardTitle)
+            SupportedPlatformStrip()
+            TextButton(onClick=onHelp,modifier=Modifier.testTag("replay-welcome")){Text("Как пользоваться")}
         }
         Text("yt-dlp ${BuildConfig.ENGINE_VERSION} · GPLv3", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { showLicenses = true }) { Text("Лицензии открытого ПО") }

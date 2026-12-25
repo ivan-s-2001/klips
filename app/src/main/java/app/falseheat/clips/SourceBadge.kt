@@ -19,7 +19,7 @@ internal fun sourcePlatformForBadge(link: ClipLink): ClipPlatform? =
     (parseSharedClip(link.url) as? LinkResult.Accepted)?.link?.platform?.takeIf { it == link.platform }
 
 @DrawableRes
-private fun sourceIcon(platform: ClipPlatform): Int = when (platform) {
+internal fun sourceIcon(platform: ClipPlatform): Int = when (platform) {
     ClipPlatform.YOUTUBE -> R.drawable.ic_source_youtube
     ClipPlatform.INSTAGRAM -> R.drawable.ic_source_instagram
     ClipPlatform.TIKTOK -> R.drawable.ic_source_tiktok

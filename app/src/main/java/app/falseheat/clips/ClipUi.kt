@@ -86,7 +86,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KlipsTheme { LibraryHome { notifications() } } }
+        val initialWelcome=WelcomePrefs.shouldShow(this)
+        setContent {
+            KlipsTheme {
+                var welcome by rememberSaveable { mutableStateOf(initialWelcome) }
+                if(welcome)WelcomeScreen(onDone={welcome=false})
+                else LibraryHome { notifications() }
+            }
+        }
     }
     private fun notifications() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
