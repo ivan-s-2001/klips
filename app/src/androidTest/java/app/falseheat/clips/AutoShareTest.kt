@@ -79,7 +79,7 @@ class AutoShareTest {
         val ui=instr.uiAutomation
         val nodes=(listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
             .flatMap{it.findAccessibilityNodeInfosByText("Отменить загрузку")}
-        val node=nodes.firstOrNull{it.isVisibleToUser&&it.text?.toString()=="Отменить загрузку"}
+        val node=nodes.firstOrNull{it.isVisibleToUser&&(it.text?.toString()=="Отменить загрузку"||it.contentDescription?.toString()=="Отменить загрузку")}
         if(node!=null){
             val rect=android.graphics.Rect().also{node.getBoundsInScreen(it)}
             if(!rect.isEmpty){shell("input tap ${rect.centerX()} ${rect.centerY()}");return true}

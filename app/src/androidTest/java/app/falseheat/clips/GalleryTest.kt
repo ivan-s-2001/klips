@@ -100,7 +100,7 @@ class GalleryTest {
                 }
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                 scenario.onActivity { activity ->
-                    assertFalse("Share target must be an ordinary opaque Activity", activity.window.isFloating)
+                    assertFalse("Share target must not be a floating window", activity.window.isFloating)
                     assertFalse("No emulator freeform window", activity.isInMultiWindowMode)
                     if (android.os.Build.VERSION.SDK_INT >= 30) {
                         val bounds = activity.windowManager.maximumWindowMetrics.bounds
