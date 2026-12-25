@@ -115,6 +115,8 @@ class GalleryTest {
     }
 
     @Test fun shareBackReturnsToIndependentSourceApp() {
+        assertFalse("The ordinary fallback suite must not grant notifications", downloadNotificationsAvailable(context))
+        saveConsent(context, true) // consent exists but notifications are denied: must show fallback
         val action = "app.falseheat.clips.receiver.BACK.${UUID.randomUUID()}"
         val returned = CountDownLatch(1)
         val response = object : BroadcastReceiver() {
@@ -126,7 +128,7 @@ class GalleryTest {
         try {
             val caller = Intent().setComponent(ComponentName("app.falseheat.clips.receiver", "app.falseheat.clips.receiver.SendLinkActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("responseAction", action)
+                .putExtra("responseAction", action).putExtra("targetPackage", context.packageName)
             context.startActivity(caller)
             val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
             val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
@@ -144,6 +146,7 @@ class GalleryTest {
             assertTrue("Back returns to independent source Activity", returned.await(10, TimeUnit.SECONDS))
         } finally {
             context.unregisterReceiver(response)
+            saveConsent(context, false)
         }
     }
 

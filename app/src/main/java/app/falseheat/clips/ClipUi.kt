@@ -122,21 +122,24 @@ class ShareActivity : ComponentActivity() {
     }
 }
 
-class ShareResultActivity : ComponentActivity() {
+/** Direct Activity PendingIntent target from a user-tapped notification.
+ * Theme.NoDisplay is intentional: launch only the real system chooser.
+ */
+class ShareResultActivity : android.app.Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getStringExtra("id")
-        if (savedInstanceState != null || id == null) { finish(); return }
-        Thread {
+        try {
+            val id = intent.getStringExtra("id")
+            if (savedInstanceState != null || id == null ||
+                !runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false)) return
             val row = ClipStore.get(applicationContext).find(id)
-            runOnUiThread {
-                if (!isFinishing && row?.state == ClipState.DONE && row.uri != null) {
-                    if (ClipGallery.share(this, Uri.parse(row.uri))) ClipQueue.markShareOpened(this, row.id)
-                    else Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
-                }
-                finish()
-            }
-        }.start()
+            val uri = row?.uri?.let(Uri::parse)
+            if (row != null && row.state == ClipState.DONE && uri != null && uri.scheme == "content" && uri.authority == "media" &&
+                ClipGallery.pending(contentResolver, uri) == false) {
+                if (ClipGallery.share(this, uri)) ClipQueue.markShareOpened(this, row.id)
+                else Toast.makeText(this, "Не удалось открыть меню отправки.", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "Видео больше не доступно.", Toast.LENGTH_SHORT).show()
+        } finally { finish() }
     }
 }
 
