@@ -5,11 +5,12 @@ separate gate checks actual source-built runtime and packaging provenance.
 The technical record is not a legal certification. The owner must explicitly
 review the technical summary and authorize public distribution.
 """
-import argparse,hashlib,io,json,pathlib,re,stat,tarfile,zipfile
+import argparse,hashlib,io,json,pathlib,re,stat,subprocess,tarfile,zipfile
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--evidence',type=pathlib.Path,required=True)
 p.add_argument('--parts',type=pathlib.Path,required=True)
 p.add_argument('--apk',type=pathlib.Path,required=True)
+p.add_argument('--apksigner',type=pathlib.Path,required=True,help='Exact official Android SDK 37.0.0 apksigner.jar')
 p.add_argument('--approval',type=pathlib.Path,help='Exact owner authorization record; absent means public gate remains blocked')
 a=p.parse_args()
 raw=a.evidence.read_bytes();m=json.loads(raw)
@@ -63,6 +64,11 @@ required={(r['coordinate'],n['sourcePath'],n['sha256']) for r in graph['componen
 assert len(required)==56
 # Check signed APK byte identity and the precise release graph notice assets.
 file_check(a.apk,m['signedApk']['size'],m['signedApk']['sha256'])
+file_check(a.apksigner,1181416,'2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180')
+verification=subprocess.check_output(['java','-jar',str(a.apksigner),'verify','--min-sdk-version','24','--verbose','--print-certs',str(a.apk)],text=True)
+assert 'Verified using v2 scheme (APK Signature Scheme v2): true' in verification and 'Verified using v3 scheme (APK Signature Scheme v3): true' in verification
+certs=set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})',verification))
+assert certs=={m['signedApk']['certificateSha256']}
 with zipfile.ZipFile(a.apk) as z:
     assert z.testzip() is None
     assert sha(z.read('AndroidManifest.xml'))==m['signedApk']['manifestSHA256']
@@ -79,6 +85,14 @@ with zipfile.ZipFile(a.apk) as z:
             b=z.read('assets/'+n['asset']);assert len(b)==n['size'] and sha(b)==n['sha256']
             found.add((row['coordinate'],n['sourcePath'],n['sha256']))
     assert required==found
+    # The preserved release-variant notice evidence part matches this signed APK.
+    with tarfile.open(parts['source-release-licenses.tar.gz']) as t:
+        assert t.extractfile('klips-release-license/JAVA-RUNTIME-GRAPH.json').read()==parts['RELEASE-JAVA-RUNTIME-GRAPH.json'].read_bytes()
+        archived=t.extractfile('release/licenses/runtime/RUNTIME-NOTICE-INDEX.json').read()
+        assert archived==indexraw
+        for row in index['artifacts']:
+            for n in row['notices']:
+                assert t.extractfile('release/'+n['asset']).read()==z.read('assets/'+n['asset'])
 print('TECHNICAL EVIDENCE VERIFIED: actual self-built source parts, exact app Git blobs, signed APK, 56 release notices.')
 if not a.approval:
     raise SystemExit('PUBLIC RELEASE BLOCKED: owner review/explicit authorization absent; technical verification is not owner approval.')
