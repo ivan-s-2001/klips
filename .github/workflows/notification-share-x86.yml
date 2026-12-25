@@ -1,4 +1,4 @@
-name: Клипс 0.1.3 — Android 15 notification title/action and scoped cancel
+name: Клипс 0.1.3 — Android 15 real notification tap and receiver
 on:
   push:
     branches: [test/notification-share-x86]
