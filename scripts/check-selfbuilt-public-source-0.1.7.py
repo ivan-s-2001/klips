@@ -42,7 +42,7 @@ combined=json.loads(parts['COMBINED-X86-RESULTS.json'].read_bytes())
 assert combined['actualAndroidInstrumentation'] is True and combined['expected']==combined['passed']==37 and combined['failed']==0
 assert combined['priorPassedCases']==33 and combined['focusedPassedCases']==4
 assert combined['priorIndependentRun']==51848510110 and combined['priorIndependentCommit']=='c30a03b89dc84074b8fe41f4fd4f4da21a254b34'
-assert combined['focusedUiRun']==51850129044 and combined['focusedUiCommit']=='60eec604a860af5e880a6d126e18b821ba90a2e0'
+assert combined['focusedUiRun']==51850129044 and combined['focusedUiCommit']=='60eec604a860af5e880a6d126e18b421ba90a2e0'
 assert combined['sameEphemeralInstalledSignerUpgrade'] is True and combined['syntheticCobaltHttpsOnly'] is True
 assert combined['upgrade']['fromVersionCode']==7 and combined['upgrade']['toVersionCode']==8 and re.fullmatch(r'[0-9a-f]{64}',combined['upgrade']['installedCertificateSHA256'])
 assert combined['actualARM64RuntimeVerified'] is False
