@@ -1,0 +1,218 @@
+name: Клипс — закрытая неподписанная ARM64 release-сборка
+on:
+  push:
+    branches: [test/selfbuilt-arm64]
+    paths: [.github/workflows/selfbuilt-arm64-release-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: klips-selfbuilt-arm64-release
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'ivan-s-2001/klips' && github.ref == 'refs/heads/test/selfbuilt-arm64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch verified owner-only source-build inputs
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REPOSITORY" = ivan-s-2001/klips
+          test "$GITHUB_REF" = refs/heads/test/selfbuilt-arm64
+          m=licenses/arm64-runtime-inputs.json
+          work="$RUNNER_TEMP/klips-selfbuilt-inputs"
+          mkdir "$work"
+          for group in python ffmpeg glob; do
+            rid="$(jq -er --arg group "$group" '.bundles[$group].releaseDraftId' "$m")"
+            aid="$(jq -er --arg group "$group" '.bundles[$group].assetId' "$m")"
+            sha="$(jq -er --arg group "$group" '.bundles[$group].sha256' "$m")"
+            size="$(jq -er --arg group "$group" '.bundles[$group].size' "$m")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$work/$group-draft.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size)' "$work/$group-draft.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 2 --max-time 120 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$work/$group.tar.gz"
+            test "$(stat -c %s "$work/$group.tar.gz")" = "$size"
+            printf '%s  %s\n' "$sha" "$work/$group.tar.gz" | sha256sum -c -
+          done
+          # Never publish these input archives; the final build step receives no token.
+      - name: Verify source wrapper and stage exact ARM64 bytes
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-selfbuilt-wrapper.py
+          git init "$RUNNER_TEMP/klips-mutagen"
+          git -C "$RUNNER_TEMP/klips-mutagen" remote add origin https://github.com/quodlibet/mutagen.git
+          git -C "$RUNNER_TEMP/klips-mutagen" fetch --depth=1 origin e38a475b4e00e248e04c50901d75b526464550d3
+          git -C "$RUNNER_TEMP/klips-mutagen" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/klips-mutagen" rev-parse HEAD)" = e38a475b4e00e248e04c50901d75b526464550d3
+          out="$RUNNER_TEMP/klips-selfbuilt-runtime"
+          python3 scripts/stage-arm64-runtime.py \
+            --manifest licenses/arm64-runtime-inputs.json \
+            --python-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/python.tar.gz" \
+            --ffmpeg-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/ffmpeg.tar.gz" \
+            --glob-bundle "$RUNNER_TEMP/klips-selfbuilt-inputs/glob.tar.gz" \
+            --mutagen "$RUNNER_TEMP/klips-mutagen" --out "$out"
+          python3 scripts/verify-staged-arm64-runtime.py "$out"
+          python3 - "$out" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          actual=json.loads((p/"RUNTIME-REVIEW.json").read_text())
+          expected=json.loads(pathlib.Path("licenses/arm64-stage-review.json").read_text())
+          assert actual["jni"]==expected["jni"] and actual["elfInventory"]==expected["elfInventory"]
+          assert actual["publicReleaseAllowed"] is False
+          print("Six JNI hashes + 146 exact ELFs match independent local staging")
+          PY
+          echo "KLIPS_SELFBUILT_RUNTIME_DIR=$out" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - run: sdkmanager "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          cache-read-only: true
+      - name: Prove both late Gradle classpaths and lint consumers with exact notice fixtures
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/klips-late-gradle-fixture"
+          python3 scripts/make-runtime-notice-fixture.py "$fixture"
+          KLIPS_RUNTIME_NOTICE_SCRIPT="$GITHUB_WORKSPACE/gradle/runtime-notices.gradle" ./gradlew --no-configuration-cache --offline -p "$fixture" verifyFixture
+          for variant in debug release; do
+            python3 scripts/verify-runtime-notice-assets.py "$fixture/$variant-graph.json" "$fixture/build/generated/runtime-notice-assets/$variant"
+          done
+      - name: Build unsigned release variant with exact licence inventory
+        timeout-minutes: 18
+        env:
+          KLIPS_VERSION_CODE: '2'
+          KLIPS_VERSION_NAME: 0.1.1
+          KLIPS_LICENSE_CONFIGURATION: releaseRuntimeClasspath
+          KLIPS_JAVA_LICENSE_OUT: ${{ runner.temp }}/klips-release-license
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-configuration-cache --init-script scripts/resolve-selfbuilt-licenses.gradle :collectReleaseLicenseInventory :app:prepareReleaseRuntimeNotices :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          mkdir "$dir"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$dir/Klips-arm64-release-unsigned.apk"
+          apk="$dir/Klips-arm64-release-unsigned.apk"
+          python3 scripts/verify-selfbuilt-arm64-apk.py --apk "$apk" --staging "$KLIPS_SELFBUILT_RUNTIME_DIR" --layout app/src/main/assets/selfbuilt-runtime-layout.json --out "$dir/SELFBUILT-REVIEW.json"
+          python3 scripts/verify-runtime-notice-assets.py "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" "$apk"
+          jq -e '.nativeEntries["lib/arm64-v8a/libandroidx.graphics.path.so"].sha256=="17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1"' "$dir/SELFBUILT-REVIEW.json" >/dev/null
+          jq --arg status internal-unsigned-release-apk-static-verified '.status=$status' "$dir/SELFBUILT-REVIEW.json" > "$dir/SELFBUILT-REVIEW.json.tmp"
+          mv "$dir/SELFBUILT-REVIEW.json.tmp" "$dir/SELFBUILT-REVIEW.json"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$apk" | tee "$dir/APK-VERSION.txt"
+          grep -F "package: name='app.falseheat.clips' versionCode='2' versionName='0.1.1'" "$dir/APK-VERSION.txt"
+          grep -F "native-code: 'arm64-v8a'" "$dir/APK-VERSION.txt"
+          if "$tools/apksigner" verify "$apk"; then echo 'Unexpected signature: refuse'; exit 1; fi
+          "$tools/zipalign" -c -P 16 -v 4 "$apk" > "$dir/ZIPALIGN.txt"
+          sha256sum "$tools/lib/apksigner.jar" | awk '{print $1"  apksigner.jar"}' > "$dir/SDK-APKSIGNER-SHA256.txt"
+          cp "$tools/source.properties" "$dir/SDK-BUILD-TOOLS-PROPERTIES.txt"
+          python3 - "$apk" "$dir/APK-MANIFEST-SHA256.txt" <<'PY'
+          import hashlib,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              digest=hashlib.sha256(z.read("AndroidManifest.xml")).hexdigest()
+          open(sys.argv[2],"w").write(digest+"  AndroidManifest.xml\n")
+          PY
+          # Exact SDK archive checked independently from Google repository metadata.
+          printf '%s  %s\n' 2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180 "$tools/lib/apksigner.jar" | sha256sum -c -
+          jq -n '{repository:"https://dl.google.com/android/repository/repository2-1.xml",archive:"https://dl.google.com/android/repository/build-tools_r37_linux.zip",path:"build-tools;37.0.0",size:66135704,sha1:"70954e99f4c3d9d46ee70fa32624672fe7cd6ebe",apksignerJarSHA256:"2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180"}' > "$dir/SDK-BUILD-TOOLS-ARCHIVE.json"
+          python3 - "$dir" <<'PY'
+          import glob,json,pathlib,sys,xml.etree.ElementTree as ET
+          d=pathlib.Path(sys.argv[1])
+          files=glob.glob("app/build/test-results/testReleaseUnitTest/TEST-*.xml")
+          assert files
+          counts={x:0 for x in ("tests","failures","errors","skipped")}
+          for path in files:
+              root=ET.parse(path).getroot()
+              for k in counts:counts[k]+=int(root.get(k,0))
+          assert counts["tests"]>=14 and counts["failures"]==0 and counts["errors"]==0 and counts["skipped"]==0,counts
+          (d/"UNIT-TESTS.json").write_text(json.dumps(counts,indent=2)+"\n")
+          graph=json.load(open(pathlib.Path(__import__('os').environ['KLIPS_JAVA_LICENSE_OUT'])/"JAVA-RUNTIME-GRAPH.json"))
+          assert graph['configuration']=='releaseRuntimeClasspath' and graph['publicReleaseAllowed'] is False
+          print(counts)
+          PY
+          cp "$KLIPS_JAVA_LICENSE_OUT/JAVA-RUNTIME-GRAPH.json" "$dir/RELEASE-JAVA-RUNTIME-GRAPH.json"
+          tar --sort=name -czf "$dir/release-license-evidence.tar.gz" -C "$RUNNER_TEMP" klips-release-license -C "$GITHUB_WORKSPACE/app/build/generated/runtime-notice-assets" release
+          git archive --format=tar.gz --prefix=klips/ "$GITHUB_SHA" > "$dir/klips-exact-app-source.tar.gz"
+      - name: Fetch and verify exact corresponding native and third-party source evidence
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          while read -r rid aid size sha name dest; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > "$RUNNER_TEMP/$rid.json"
+            jq -e --argjson aid "$aid" --arg digest "sha256:$sha" --argjson size "$size" --arg name "$name" '.draft == true and any(.assets[]; .id == $aid and .digest == $digest and .size == $size and .name == $name)' "$RUNNER_TEMP/$rid.json" >/dev/null
+            curl --fail --silent --show-error --location --retry 1 --max-time 120 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$dir/$dest"
+            test "$(stat -c %s "$dir/$dest")" = "$size"
+            printf '%s  %s\n' "$sha" "$dir/$dest" | sha256sum -c -
+          done <<'ASSETS'
+          497386817 940954426 168300455 bd41ca24db906e6e387d9df2fa7fc29765e0eaa365a813fc20c18e6fdd452236 klips-arm64-corresponding-source-review.tar.gz klips-arm64-corresponding-source-review.tar.gz
+          497386817 940954322 185502 28c01c0b76041af88337e9b8f3ee302703b6ab821a18a599a5cfdaea58c00d13 SOURCE-MANIFEST.json SOURCE-MANIFEST.json
+          497399487 941022215 5541 a1b32e7274440476299fad4368bc4cdc8e87db4728194f26f42bbac21877a9d4 GRAPHICS-JAVA-SOURCE-REVIEW.json GRAPHICS-JAVA-SOURCE-REVIEW.json
+          497399487 941022093 60778 8a7f0317bbade8149e536e98cb52afda77832746269352909d1bb8fb3b5ad8aa graphics-java-source-review.tar.gz graphics-java-source-review.tar.gz
+          ASSETS
+          jq -n --arg commit "$GITHUB_SHA" '{commit:$commit,unsigned:true,sourceArchiveIncluded:true,actualARM64RuntimeVerified:false,publicReleaseAllowed:false}' > "$dir/RESULT-STATUS.json"
+          (cd "$dir"; sha256sum * > SHA256SUMS)
+      - name: Preserve unsigned release variant and corresponding source in INTERNAL draft only
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test "$GITHUB_REF" = refs/heads/test/selfbuilt-arm64
+          dir="$RUNNER_TEMP/selfbuilt-release-audit"
+          test -s "$dir/Klips-arm64-release-unsigned.apk"
+          tag="selfbuilt-arm64-release-audit-${GITHUB_SHA}"
+          response="$RUNNER_TEMP/draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f "tag_name=$tag" -f "target_commitish=$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f 'name=Клипс ARM64 — закрытый неподписанный release и исходники' \
+            -f 'body=Внутренняя неподписанная release-сборка ARM64, НЕ устанавливается. Исходный комплект и фактические notices приложены для review; физическое ARM64 не проверено. НЕ ПУБЛИКОВАТЬ до проверки и постоянной подписи.' > "$response"
+          id="$(jq -er '.id' "$response")"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+          jq -e --arg tag "$tag" '.draft == true and .tag_name == $tag and (.assets | length)==0' "$response" >/dev/null
+          upload="$(jq -er '.upload_url | split("{")[0]' "$response")"
+          [[ "$upload" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          for file in "$dir"/*; do
+            name="$(basename "$file")"; sha="$(sha256sum "$file" | cut -d" " -f1)"; size="$(stat -c %s "$file")"
+            asset="$RUNNER_TEMP/asset.json"
+            curl --fail-with-body --silent --show-error --retry 2 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" "$upload?name=$name" > "$asset"
+            jq -e --arg hash "sha256:$sha" --argjson size "$size" '.size == $size and .digest == $hash' "$asset" >/dev/null
+            aid="$(jq -er .id "$asset")"
+            gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$response"
+            jq -e --argjson aid "$aid" --arg hash "sha256:$sha" --arg tag "$tag" '.draft == true and .tag_name == $tag and any(.assets[]; .id == $aid and .digest == $hash)' "$response" >/dev/null
+            echo "INTERNAL DRAFT VERIFIED id=$id asset=$aid file=$name size=$size SHA256=$sha"
+          done
+          jq -e --argjson count "$(find "$dir" -maxdepth 1 -type f | wc -l)" '.draft == true and (.assets | length)==$count' "$response" >/dev/null
+          echo 'Internal unsigned release APK; actual ARM64 device runtime not verified. No public artifacts or stable signing.' >> "$GITHUB_STEP_SUMMARY"
