@@ -23,3 +23,18 @@ GPL-3.0: [yausername/youtubedl-android pinned commit d725d5c](https://github.com
 2. Runtime version + Python stdlib modules/SSL, QuickJS, FFmpeg encoders/decoders; автономные progressive MP4 и separate DASH video/audio synthetic files, MediaExtractor обе дорожки, Share URI grant + return to source, cancellation while FFmpeg is active, foreground/background/permission and failed link UX.
 3. Реальный 16KB page size smoke при наличии устройства. Static PT_LOAD alignment alone insufficient. 
 4. Stable same-package update/migration with owner permanent signer; currently debug candidate distinct package/signature. Public source/notice and signing gate remains blocked until complete app artifact audit.
+
+
+## Фактический результат внутреннего APK
+
+CI [51795294185](https://github.com/ivan-s-2001/klips/actions/runs/51795294185), job 160125793117, исходный commit `0e6fb1241acec98081d28cda24a8079ebbc642ef`.
+- Проверка owner-only draft inputs, wrapper source Git blob hashes, 34 source notice SHA and exact staging input recipe — SUCCESS.
+- CI воспроизвёл те же шесть JNI SHA + 146 AArch64 native ELFs and 53 aliases.
+- Gradle build SUCCESS in 3m18s: 14/14 unit tests, 0 failures/errors/skips; lintDebug passed; assembleDebug and assembleDebugAndroidTest succeeded. Инструментальные Android tests **не запускались**.
+- Полный APK ZIP CRC, exact native JNI SHA, two nested ZIP CRC, pinned yt-dlp zipapp, no dormant raw zipapp, source wrapper DEX descriptors: SUCCESS. Native inventory only arm64-v8a with 7 entries (6 source-built runtime files + separately licensed AndroidX graphics path native library). All direct ELF LOAD alignments >= 16KB. Static 16KB is not real-device proof.
+- Версия `app.falseheat.clips.arm64audit`, code 2, name `0.1.1-arm64-audit`. V2 debug signer SHA256 `0c77e31c83dee5034ad3d5966081c91db31e048d72b365eb324119b9955c9ade`. **Не постоянная подпись**.
+- Internal draft id 497375649, asset 940891776, APK `Klips-arm64-audit-debug.apk` 74,020,654 bytes SHA256 `3efdf5488f0cb87e0587b550a0f601e6cc6304000376a88538e929b2697296a6`. Draft=true, all six asset SHA/size confirmed before/after upload. Owner-only URL: [черновик](https://github.com/ivan-s-2001/klips/releases/tag/untagged-85df48b3f7ca5fef7799).
+- Independently downloaded actual APK via authenticated owner release, exact size/SHA match. Parsed APK v2 signing block, verified RSA PKCS1v1.5 SHA256 signature (algorithm 0x0103) and independently recomputed 73-chunk signed content digest from the received bytes; exact certificate SHA above. CRC, ABI, six exact staged native bytes and nested archives all verified again. No install or runtime run.
+- Review asset `SELFBUILT-REVIEW.json` size1740 SHA256 `dfeda7742f070d81107e07913ffd6c948ae77e00aae48ed2f122fa0d400309d7`; `UNIT-TESTS.json` size100 SHA256 `5c224f68d2b8d22ed11ed1347f5b81781f69637876964696d2eaa37438b8cdf6`.
+
+**Next gate:** actual ARM64 device runtime smoke/AV/Share/cancellation. No new CI launched pending device result. Separate package means this debug trial does not overwrite existing Klips; no stable signer, no SOURCE-COMPLETE, no public binary release. 
