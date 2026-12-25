@@ -30,7 +30,6 @@
       "usr/lib/libcurses.so.6.5": "libncursesw.so.6.5",
       "usr/lib/libexpat.so": "libexpat.so.1.11.1",
       "usr/lib/libexpat.so.1": "libexpat.so.1.11.1",
-      "usr/lib/liblzma.so": "liblzma.so.5.8.1",
       "usr/lib/liblzma.so.5": "liblzma.so.5.8.1",
       "usr/lib/libncurses.so": "libncursesw.so.6.5",
       "usr/lib/libncurses.so.6": "libncursesw.so.6.5",
@@ -60,7 +59,7 @@
       "usr/lib/libz.so": "libz.so.1.3.1",
       "usr/lib/libz.so.1": "libz.so.1.3.1"
     },
-    "sha256": "17c099ea863d65039ac7046f8bd6aa0750beca3a7cfd3f15994a908eeed82175"
+    "sha256": "c3bfa80846da7baffab21f0a5904e98b25864fd7ff71f110352494dbfa8e6d34"
   },
   "executables": {
     "libpython.so": "58ba29cfc5a6d88281c07b2b480fb1d8cce1b78f280b002347f792cfd9cf5901",

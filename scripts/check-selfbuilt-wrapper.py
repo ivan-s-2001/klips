@@ -16,7 +16,7 @@ exact={
 modified={
   "app/src/main/java/com/yausername/youtubedl_android/YoutubeDL.kt": "090e98fdd65386db39942a45291ccf426d75018e3dd8e190fa468624351a7a28",
   "app/src/main/java/com/yausername/youtubedl_android/RuntimeArchive.kt": "86bee7b352dcb8dac5d3e41f8b2900b9514c037f9613eae16504c2445e15faaf",
-  "app/src/main/assets/selfbuilt-runtime-layout.json": "fa9ac470baf6646d50cdade2d6b8f83ab9c19c40924a9e695717bbab92aee093"
+  "app/src/main/assets/selfbuilt-runtime-layout.json": "9dbae50f7091999698450a99fd42dd72f402478ff105f1d1f44cd8d988f047c8"
 }
 for path,expected in exact.items():
     b=(root/path).read_bytes()

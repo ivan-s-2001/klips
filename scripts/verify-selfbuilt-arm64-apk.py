@@ -12,7 +12,7 @@ for name in ("libpython.zip.so","libffmpeg.zip.so"):
         actual={e.filename:z.read(e).decode() for e in z.infolist() if stat.S_ISLNK(e.external_attr>>16)}
     assert actual==layout[name]["aliases"] and layout[name]["sha256"]==jni[name]["sha256"]
     archive_aliases+=len(actual)
-assert archive_aliases==53
+assert archive_aliases==52
 for name in ("libpython.so","libffmpeg.so","libffprobe.so","libqjs.so"):
     assert layout["executables"][name]==jni[name]["sha256"]
 with zipfile.ZipFile(args.apk) as z:
