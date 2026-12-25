@@ -1,4 +1,4 @@
-name: Клипс — настоящий Android 15 x86_64 из исходно собранного runtime
+name: Клипс — Android 15 x86_64 с проверкой реального состояния пользователя
 on:
   push:
     branches: [test/selfbuilt-x86]

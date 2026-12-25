@@ -8,7 +8,7 @@ for attempt in $(seq 1 36); do
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] &&
      adb shell service check activity | tr -d '\r' | grep -Fxq 'Service activity: found' &&
      adb shell service check package | tr -d '\r' | grep -Fxq 'Service package: found' &&
-     adb shell cmd user is-user-unlocked 0 | tr -d '\r' | grep -Fxq true; then
+     adb shell am get-started-user-state 0 | tr -d '\r' | grep -Fxq RUNNING_UNLOCKED; then
     good=1; break
   fi
   sleep 5
@@ -17,7 +17,7 @@ if [[ "$good" != 1 ]]; then
   adb shell getprop sys.boot_completed
   adb shell service check activity
   adb shell service check package
-  adb shell cmd user is-user-unlocked 0 || true
+  adb shell am get-started-user-state 0 || true
   echo 'Android system not ready; refusing false instrument success.' >&2
   exit 1
 fi
