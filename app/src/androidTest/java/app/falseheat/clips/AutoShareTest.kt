@@ -232,8 +232,9 @@ class AutoShareTest {
                 }
                 if(!changed){
                     scenario.onActivity{assertTrue(it.hasWindowFocus());assertFalse(it.isFinishing)}
+                    println("ROTATION_PROOF source orientation inherited; actual ActivityScenario recreation")
                     scenario.recreate()
-                }
+                } else println("ROTATION_PROOF physical window configuration changed")
                 scenario.onActivity{assertNotSame(original.get(),it);diagnostics.set(it.shareVisibilityForTest())}
                 assertEquals(id,activeRow().id)
                 assertEquals(1,store.all().count{it.link.url==url})

@@ -126,6 +126,14 @@ class ShareActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         focused = hasFocus
     }
+    override fun onPostResume() {
+        super.onPostResume()
+        // Translucent activities may inherit an already focused window after
+        // recreation without a fresh focus callback. Resync the wake signal.
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) focused = hasWindowFocus()
+        }
+    }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -319,7 +327,7 @@ private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: Strin
         val interactive = activity.getSystemService(PowerManager::class.java).isInteractive
         if (canAutoOpenShare(flowState.autoOpen,
                 lifecycleState == Lifecycle.State.RESUMED && activity.lifecycle.currentState == Lifecycle.State.RESUMED,
-                focused && activity.hasWindowFocus(), unlocked, interactive,
+                activity.hasWindowFocus(), unlocked, interactive,
                 row?.state == ClipState.DONE && row.uri != null, row?.silent == true) && row != null) {
             flowState.autoOpen = false
             when (ClipQueue.openPendingShare(activity, row.id, allowSilent = false)) {
