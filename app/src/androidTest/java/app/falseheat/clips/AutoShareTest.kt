@@ -71,6 +71,29 @@ class AutoShareTest {
         }
         return false
     }
+    /** For this exact visible action, fall back to a real tap inside its
+     * reported bounds if a Compose accessibility action is unavailable. */
+    private fun tapVisibleCancel(): Boolean {
+        if(!top().contains("app.falseheat.clips.ShareActivity"))return false
+        if(clickText("Отменить загрузку"))return true
+        val ui=instr.uiAutomation
+        val nodes=(listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
+            .flatMap{it.findAccessibilityNodeInfosByText("Отменить загрузку")}
+        val node=nodes.firstOrNull{it.isVisibleToUser&&it.text?.toString()=="Отменить загрузку"}
+        if(node!=null){
+            val rect=android.graphics.Rect().also{node.getBoundsInScreen(it)}
+            if(!rect.isEmpty){shell("input tap ${rect.centerX()} ${rect.centerY()}");return true}
+        }
+        // Actual device hierarchy fallback; never guess button coordinates.
+        shell("uiautomator dump /sdcard/klips-cancel-ui.xml")
+        val xml=shell("cat /sdcard/klips-cancel-ui.xml")
+        val element=Regex("<node[^>]*text=\"Отменить загрузку\"[^>]*>").find(xml)?.value?:return false
+        val bounds=Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"").find(element)?.groupValues?:return false
+        val (left,top,right,bottom)=bounds.drop(1).map{it.toInt()}
+        if(right<=left||bottom<=top)return false
+        shell("input tap ${(left+right)/2} ${(top+bottom)/2}")
+        return true
+    }
     private fun notificationId(id: String) = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
     private fun completionId(id: String) = notificationId(id) xor 0x20000000
 
@@ -176,27 +199,52 @@ class AutoShareTest {
         try {
             val intent=Intent(context,ShareActivity::class.java).putExtra("queued_id",id)
             ActivityScenario.launch<ShareActivity>(intent).use { scenario ->
-                scenario.onActivity { assertFalse(it.isFinishing) }
+                val original=AtomicReference<ShareActivity>()
+                val diagnostics=AtomicReference<String>("not-resumed")
+                scenario.onActivity { assertFalse(it.isFinishing);original.set(it) }
                 assertEquals(id,activeRow().id)
-                scenario.recreate()
+                // Physical configuration change, not a harness lifecycle stop.
+                shell("wm user-rotation lock 1")
+                waitFor("Real rotation failed to recreate visible share Activity") {
+                    runCatching {
+                        var changed=false
+                        scenario.onActivity {
+                            diagnostics.set(it.shareVisibilityForTest())
+                            changed=it!==original.get()&&it.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        }
+                        changed
+                    }.getOrDefault(false)
+                }
                 assertEquals(id,activeRow().id)
                 assertEquals(1,store.all().count{it.link.url==url})
+                scenario.onActivity { diagnostics.set(it.shareVisibilityForTest()) }
                 gate.complete(Unit)
-                waitFor("Recreated foreground flow did not open exactly one chooser") { chooserVisible() }
+                try { waitFor("Recreated foreground flow did not open exactly one chooser; before completion=${diagnostics.get()}") { chooserVisible() } }
+                catch(t:Throwable) {
+                    runCatching { scenario.onActivity { diagnostics.set(it.shareVisibilityForTest()) } }
+                    captureCandidateScreenshot("auto-rotation-failure.png")
+                    throw AssertionError("Rotation share visibility after result=${diagnostics.get()}; windows="+shell("dumpsys window windows").lineSequence().filter{it.contains("mCurrentFocus")||it.contains("mFocusedApp")}.joinToString(" "),t)
+                }
                 waitFor("Claim must be durable") { store.find(id)?.sharePending==false }
                 assertFalse(store.claimPendingShare(id))
                 assertTrue(instr.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 waitFor("Chooser still visible after Back") {!chooserVisible()}
                 assertFalse(requireNotNull(store.find(id)).sharePending)
             }
-        } finally { cleanup(gate) }
+        } finally { shell("wm user-rotation lock 0");cleanup(gate) }
     }
     @Test fun visibleCancelDoesNotPublishMediaOrChooser() {
         val gate=startFixture()
         try {
             openSource("app.falseheat.clips.receiver.BACK.${UUID.randomUUID()}")
             val row=activeRow()
-            waitFor("Visible cancel action is not accessible") { clickText("Отмена") }
+            try {
+                waitFor("Visible cancel action is not accessible") { tapVisibleCancel() }
+            } catch(t:Throwable) {
+                captureCandidateScreenshot("auto-cancel-failure.png")
+                shell("uiautomator dump /sdcard/klips-cancel-ui.xml")
+                throw AssertionError("Actual cancel hierarchy: "+shell("cat /sdcard/klips-cancel-ui.xml").take(12000),t)
+            }
             waitFor("Visible cancellation did not reach durable queue") {store.find(row.id)?.state==ClipState.CANCELED}
             assertNull(store.find(row.id)?.uri)
             assertFalse(chooserVisible())

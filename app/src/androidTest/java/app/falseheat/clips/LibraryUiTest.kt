@@ -115,7 +115,7 @@ class LibraryUiTest {
     }
 
     @Test fun settingsShowsOpenSourceLicenseText() {
-        compose.onNodeWithText("Настройки").performClick()
+        compose.onNodeWithTag("nav-settings").performClick()
         compose.onNodeWithText("Лицензии открытого ПО").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Лицензия Клипса").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Лицензия Клипса").performClick()

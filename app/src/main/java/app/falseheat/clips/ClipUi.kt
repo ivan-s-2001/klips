@@ -105,6 +105,8 @@ internal class ShareFlowState : ViewModel() {
 class ShareActivity : ComponentActivity() {
     private val flowState by viewModels<ShareFlowState>()
     private var focused by mutableStateOf(false)
+    internal fun shareVisibilityForTest(): String =
+        "auto=${flowState.autoOpen}, focus=$focused/${hasWindowFocus()}, lifecycle=${lifecycle.currentState}, changing=$isChangingConfigurations, locked=${getSystemService(KeyguardManager::class.java).isDeviceLocked}"
     override fun onStop() {
         // Rotation retains the ViewModel's decision; leaving the screen does not.
         if (!isChangingConfigurations && flowState.initialized) flowState.autoOpen = false
@@ -362,9 +364,10 @@ private fun ShareScreen(activity: ShareActivity, shared: String, queuedId: Strin
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Повторить") }
                         TextButton(onClick = { waitingId = null; flowState.autoOpen = true }) { Text("Другая ссылка") }
                     }
-                    else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (downloadNotificationsAvailable(context)) "Можно закрыть: продолжим в фоне." else "Результат останется в галерее Клипса.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } }) { Text("Отмена") }
+                    else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (downloadNotificationsAvailable(context)) "Можно закрыть: продолжим в фоне." else "Результат останется в галерее Клипса.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { scope.launch(Dispatchers.IO) { ClipQueue.cancel(context, row.id) } },
+                            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("cancel-visible-download")) { Text("Отменить загрузку") }
                     }
                 }
             } else LinearProgressIndicator(Modifier.fillMaxWidth())

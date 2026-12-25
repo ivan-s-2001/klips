@@ -108,7 +108,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun togglePlayback() {
         val view = videoView ?: return
-        userPaused = view.isPlaying
+        userPaused = !userPaused
         if (userPaused) view.pause() else if (resumed) view.start()
     }
 
@@ -249,11 +249,11 @@ class PlayerActivity : ComponentActivity() {
                 }, modifier=fitted, onReset = null, onRelease = ::releaseVideo)
                 // A Compose tap target coexists with the parent VerticalPager drag;
                 // native VideoView never intercepts the swipe or starts a second clip.
-                Box(Modifier.fillMaxSize().clickable(onClickLabel = if(userPaused) "Воспроизвести" else "Пауза") { togglePlayback() })
-                if(userPaused) Surface(color=Color.Black.copy(alpha=.6f),shape=KlipsShapes.pill,
-                    modifier=Modifier.size(64.dp)) {
-                    Box(contentAlignment=Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_play), contentDescription=null,tint=Color.White,modifier=Modifier.size(30.dp))
+                Box(Modifier.fillMaxSize().clickable(onClickLabel = if(userPaused) "Воспроизвести" else "Пауза") { togglePlayback() },
+                    contentAlignment=Alignment.Center) {
+                    if(userPaused) Box(Modifier.size(64.dp).background(Color.Black.copy(alpha=.6f),KlipsShapes.pill),
+                        contentAlignment=Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_play),contentDescription=null,tint=Color.White,modifier=Modifier.size(30.dp))
                     }
                 }
             } else if (active && (playbackError || preview?.exists == false)) {

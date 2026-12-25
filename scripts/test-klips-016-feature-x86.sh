@@ -41,6 +41,11 @@ run_case() {
   if ! fresh; then echo "Fresh install failed: $label"; failed=1; return; fi
   adb shell am instrument -w -r -e designMode "$mode" -e class "app.falseheat.clips.$klass#$method" app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/$label.txt" || failed=1
   if verify_case "$dir/$label.txt" "$method"; then echo "ACTUAL FEATURE PASS $label"; else failed=1; fi
+  for extra in auto-rotation-failure.png auto-cancel-failure.png; do
+    if adb shell run-as app.falseheat.clips.x86audit test -f "files/$extra"; then
+      adb exec-out run-as app.falseheat.clips.x86audit cat "files/$extra" > "$dir/$extra" 2>/dev/null || true
+    fi
+  done
   for name in "$@"; do
     adb exec-out run-as app.falseheat.clips.x86audit cat "files/$name" > "$dir/$name" 2>/dev/null || true
     if ! python3 - "$dir/$name" <<'PY'
@@ -72,7 +77,7 @@ restore
 # Verify actual screenshot sizes, independence, and landscape rotation.
 if ! python3 - "$dir" <<'PY'
 import hashlib,pathlib,struct,sys
-p=pathlib.Path(sys.argv[1]);files=sorted(p.glob('*.png'))
+p=pathlib.Path(sys.argv[1]);files=sorted(f for f in p.glob('*.png') if '-failure' not in f.name)
 assert len(files)==8,files
 seen=set()
 for f in files:
@@ -90,12 +95,33 @@ restore
 for pkg in app.falseheat.clips.x86audit.test app.falseheat.clips.x86audit; do
   if adb shell pm path "$pkg" | tr -d '\r' | grep -Fq 'base.apk'; then adb uninstall "$pkg" | grep -Fx Success || failed=1; fi
 done
+verify_installed_cert() {
+  local pkg="$1" label="$2"
+  local installed actual
+  installed="$(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p' | head -1)"
+  [[ "$installed" == */base.apk ]] || return 1
+  actual="$dir/upgrade-installed-$label.apk"
+  adb pull "$installed" "$actual" >/dev/null || return 1
+  local bt
+  bt="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+  "$bt" verify --verbose --print-certs "$actual" > "$dir/upgrade-installed-$label-cert.txt" || return 1
+  rm -f "$actual"
+  python3 - "$dir/upgrade-installed-$label-cert.txt" "$RUNNER_TEMP/upgrade-$label-digest.txt" <<'PY'
+import pathlib,re,sys
+report=pathlib.Path(sys.argv[1]).read_text()
+assert re.search(r'^Number of signers: 1$',report,re.M),report
+values=set(re.findall(r'^(?:V[123](?:\.\d+)? Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$',report,re.M))
+assert len(values)==1 and next(iter(values))==pathlib.Path(sys.argv[2]).read_text().strip(),values
+PY
+}
 if adb install -r -t "$RUNNER_TEMP/klips-013-old.apk" &&
-   adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then
+   adb install -r -t "$RUNNER_TEMP/klips-016-upgrade-test.apk" &&
+   verify_installed_cert app.falseheat.clips.x86audit old &&
+   verify_installed_cert app.falseheat.clips.x86audit.test test; then
   adb shell am instrument -w -r -e class 'app.falseheat.clips.UpgradeFrom013SeedTest#seedVersion4MediaAndPreferences' app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/upgrade-seed.txt" || failed=1
   if verify_case "$dir/upgrade-seed.txt" seedVersion4MediaAndPreferences; then
     # No uninstall/clear or signer changes here.
-    if adb install -r -t app/build/outputs/apk/debug/app-debug.apk; then
+    if adb install -r -t "$RUNNER_TEMP/klips-016-upgrade-new.apk" && verify_installed_cert app.falseheat.clips.x86audit new; then
       adb shell am instrument -w -r -e class 'app.falseheat.clips.UpgradeFrom013VerifyTest#verifyVersion7AlbumMigrationAndExistingMedia' app.falseheat.clips.x86audit.test/androidx.test.runner.AndroidJUnitRunner | tee "$dir/upgrade-verify.txt" || failed=1
       if verify_case "$dir/upgrade-verify.txt" verifyVersion7AlbumMigrationAndExistingMedia;then echo 'ACTUAL CODE4 TO CODE7 UPGRADE PASS';else failed=1;fi
     else failed=1;fi

@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -243,11 +244,16 @@ internal fun LibraryHome(notifications: () -> Unit) {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Omb.colors.surfaceContainer) {
-                LibraryPage.entries.forEach { target ->
-                    NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
-                        icon = { Icon(painterResource(target.icon), contentDescription = null) },
-                        label = { Text(target.label, style = Omb.text.navLabel, maxLines=2, overflow=TextOverflow.Ellipsis, textAlign=androidx.compose.ui.text.style.TextAlign.Center) })
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact=maxWidth<390.dp && LocalDensity.current.fontScale>=1.3f
+                NavigationBar(containerColor = Omb.colors.surfaceContainer) {
+                    LibraryPage.entries.forEach { target ->
+                        NavigationBarItem(selected = target == page, onClick = { pageName = target.name },
+                            modifier=Modifier.testTag("nav-${target.name.lowercase()}"),
+                            alwaysShowLabel=!compact,
+                            icon = { Icon(painterResource(target.icon), contentDescription = if(compact)target.label else null) },
+                            label = { Text(target.label, style = Omb.text.navLabel, maxLines=1, overflow=TextOverflow.Ellipsis, textAlign=androidx.compose.ui.text.style.TextAlign.Center) })
+                    }
                 }
             }
         }
