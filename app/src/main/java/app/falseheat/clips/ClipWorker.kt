@@ -159,9 +159,12 @@ internal object ClipQueue {
     fun retry(context: Context, id: String) {
         if (!hasConsent(context)) return
         val db = ClipStore.get(context)
-        val row = db.find(id) ?: return
+        val row = db.effective(id) ?: return
         row.uri?.let { ClipGallery.deletePending(context.contentResolver, Uri.parse(it)) }
-        if (db.retryRouted(id,CobaltPrefs.selected(context)?.value)) enqueue(context, id, true)
+        val fresh = db.retryFresh(row.id,CobaltPrefs.selected(context)?.value) ?: return
+        val next = db.find(fresh)
+        if(next?.state==ClipState.DONE) postCompletionNotification(context,fresh,next.silent)
+        else enqueue(context,fresh)
     }
 }
 

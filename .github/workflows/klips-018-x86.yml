@@ -141,7 +141,7 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          old=60eec604a860af5e880a6d126e18b421ba90a2e0
+          old=60eec604a860af5e880a6d126e18b821ba90a2e0
           release=4bbe700684e5c9516d0535bf8c962ae3b12b4493
           git fetch --no-tags --depth=1 origin "$old" "$release"
           git diff --exit-code "$old" "$release" -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
@@ -264,7 +264,7 @@ jobs:
             test "$(find "$dir" -name 'cobalt-settings-*.png' -type f | wc -l)" = 2
             test -s "$dir/auto-share-progress.png"
             test -s "$dir/upgrade-verify.txt"
-            jq -e '.actualAndroidInstrumentation==true and .expected==24 and .passed==24 and .failed==0' "$dir/FEATURE-018-RESULTS.json" >/dev/null
+            jq -e '.actualAndroidInstrumentation==true and .expected==25 and .passed==25 and .failed==0' "$dir/FEATURE-018-RESULTS.json" >/dev/null
           fi
           jq -n --arg build "$BUILD" --arg emulator "$EMULATOR" --arg license "$LICENSE" '{build:$build,emulator:$emulator,license:$license,actualARM64RuntimeVerified:false,publicReleaseAllowed:false}' > "$dir/RESULT-STATUS.json"
           (cd "$dir"; sha256sum * > SHA256SUMS)
