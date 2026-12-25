@@ -92,5 +92,11 @@ def android = extensions.getByName('android')
         }
     }
     android.sourceSets.getByName(variant).assets.srcDir(target.get().asFile)
-    tasks.matching { it.name=='merge'+variantName+'Assets' }.configureEach { dependsOn(collectTask) }
+    // Lint independently reads the source-set assets directory and must wait for its producer.
+    // Configure lazily: AGP registers lint model/analysis tasks after this script.
+    tasks.matching {
+        it.name=='merge'+variantName+'Assets' ||
+        (it.name.toLowerCase(java.util.Locale.ROOT).contains('lint') &&
+         it.name.toLowerCase(java.util.Locale.ROOT).contains(variant))
+    }.configureEach { dependsOn(collectTask) }
 }

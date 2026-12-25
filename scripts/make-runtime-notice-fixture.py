@@ -30,6 +30,16 @@ extensions.add('android',new FixtureAndroid())
 repositories { maven { url=uri('repo') } }
 tasks.register('mergeDebugAssets')
 tasks.register('mergeReleaseAssets')
+['debug','release'].each { v ->
+    tasks.register('generate'+v.capitalize()+'LintReportModel') {
+        // Simulates AGP lint independently consuming a generated source-set directory.
+        inputs.dir(project.layout.buildDirectory.dir('generated/runtime-notice-assets/'+v))
+        doLast {
+            assert project.layout.buildDirectory.file('generated/runtime-notice-assets/'+v+'/licenses/runtime/RUNTIME-NOTICE-INDEX.json').get().asFile.isFile()
+            println('LINT CONSUMER PASS '+v)
+        }
+    }
+}
 assert configurations.findByName('debugRuntimeClasspath')==null
 assert configurations.findByName('releaseRuntimeClasspath')==null
 // Apply the exact app script BEFORE the plugin creates its late configurations.
@@ -43,7 +53,7 @@ afterEvaluate {
     }
 }
 tasks.register('verifyFixture') {
-    dependsOn('mergeDebugAssets','mergeReleaseAssets')
+    dependsOn('mergeDebugAssets','mergeReleaseAssets','generateDebugLintReportModel','generateReleaseLintReportModel')
     doLast {
         ['debug','release'].each { v ->
             def directory=project.layout.buildDirectory.dir('generated/runtime-notice-assets/'+v).get().asFile
