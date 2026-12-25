@@ -75,18 +75,17 @@ class AutoShareTest {
      * reported bounds if a Compose accessibility action is unavailable. */
     private fun tapVisibleCancel(): Boolean {
         if(!top().contains("app.falseheat.clips.ShareActivity"))return false
-        if(clickText("Отменить загрузку"))return true
         val ui=instr.uiAutomation
-        val nodes=(listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
-            .flatMap{it.findAccessibilityNodeInfosByText("Отменить загрузку")}
-        val node=nodes.firstOrNull{it.isVisibleToUser&&it.text?.toString()=="Отменить загрузку"}
-        if(node!=null){
-            val rect=android.graphics.Rect().also{node.getBoundsInScreen(it)}
-            if(!rect.isEmpty){shell("input tap ${rect.centerX()} ${rect.centerY()}");return true}
+        fun tap(x:Int,y:Int,bounds:String,source:String):Boolean {
+            val screen=requireNotNull(ui.takeScreenshot())
+            val sw=screen.width;val sh=screen.height;screen.recycle()
+            assertTrue("Actual measured visible button in viewport",x in 0 until sw&&y in 0 until sh)
+            File(context.filesDir,"actual-cancel-tap.txt").writeText("top="+top()+"\nsource=$source\nmeasured=$bounds\nphysicalTap=$x,$y\nviewport=${sw}x$sh\n")
+            captureCandidateScreenshot("auto-cancel-before.png")
+            shell("input tap $x $y")
+            return true
         }
-        // UIAutomator can return no windows while the synthetic source app
-        // controls the task. Use the actual Compose layout's measured button
-        // bounds from the visible Activity, then a real physical input tap.
+        // Actual Compose layout, not a guessed coordinate or a direct click.
         var measured:androidx.compose.ui.geometry.Rect?=null
         instr.runOnMainSync {
             val current=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
@@ -95,19 +94,16 @@ class AutoShareTest {
             if(current!=null&&current.hasWindowFocus())measured=current.cancelButtonBoundsForTest
         }
         val actual=measured
-        if(actual!=null&&actual.width>0&&actual.height>0){
-            shell("input tap ${actual.center.x.toInt()} ${actual.center.y.toInt()}")
-            return true
+        if(actual!=null&&actual.width>0&&actual.height>0)
+            return tap(actual.center.x.toInt(),actual.center.y.toInt(),actual.toString(),"focused-Compose-layout")
+        val nodes=(listOfNotNull(ui.rootInActiveWindow)+ui.windows.mapNotNull{it.root})
+            .flatMap{it.findAccessibilityNodeInfosByText("Отменить загрузку")}
+        val node=nodes.firstOrNull{it.isVisibleToUser&&it.text?.toString()=="Отменить загрузку"}
+        if(node!=null){
+            val rect=android.graphics.Rect().also{node.getBoundsInScreen(it)}
+            if(!rect.isEmpty)return tap(rect.centerX(),rect.centerY(),rect.toString(),"visible-accessibility-layout")
         }
-        // Actual device hierarchy fallback; never guess button coordinates.
-        shell("uiautomator dump /sdcard/klips-cancel-ui.xml")
-        val xml=shell("cat /sdcard/klips-cancel-ui.xml")
-        val element=Regex("<node[^>]*text=\"Отменить загрузку\"[^>]*>").find(xml)?.value?:return false
-        val bounds=Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"").find(element)?.groupValues?:return false
-        val (left,top,right,bottom)=bounds.drop(1).map{it.toInt()}
-        if(right<=left||bottom<=top)return false
-        shell("input tap ${(left+right)/2} ${(top+bottom)/2}")
-        return true
+        return false
     }
     private fun notificationId(id: String) = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
     private fun completionId(id: String) = notificationId(id) xor 0x20000000
@@ -262,6 +258,8 @@ class AutoShareTest {
             }
             waitFor("Visible cancellation did not reach durable queue") {store.find(row.id)?.state==ClipState.CANCELED}
             assertNull(store.find(row.id)?.uri)
+            SystemClock.sleep(500)
+            captureCandidateScreenshot("auto-cancel-after.png")
             assertFalse(chooserVisible())
             assertTrue(manager.activeNotifications.none { it.id==completionId(row.id) })
         } finally { cleanup(gate) }
