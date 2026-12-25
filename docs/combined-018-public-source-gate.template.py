@@ -46,7 +46,8 @@ assert combined['focusedUiRun']==51857056404 and combined['focusedUiCommit']=='b
 assert combined['combinedChangedRun']==51858329294 and combined['combinedChangedCommit']=='66c2b42861936ed253beef08e80a476b01d29e07'
 assert combined['playerFocusRun']==__EXACT_PLAYER_FOCUS_RUN__ and combined['playerFocusCommit']=='__EXACT_PLAYER_FOCUS_COMMIT__'
 assert combined['playerDefaultRun']==51863932978 and combined['playerDefaultCommit']=='bbe9f1bbf2e66a8d99d2ee6cc12972f4cc50ac56'
-assert combined['playerDefaultCases']==1 and combined['playerFinalScopedCases']==2
+assert combined['playerDefaultCases']==1 and combined['playerFinalScopedCases']==1
+assert combined['playerSmallRun']==51865126607 and combined['playerSmallCommit']=='14fbd8f679ae9bf998956bbab751877fdb712ec2' and combined['playerSmallCases']==1
 assert combined['combinedChangedCases']==23 and combined['playerFocusCases']==3 and combined['reusedActualCases']==26
 assert combined['sameEphemeralInstalledSignerUpgrade'] is True and combined['localOnlyProductionRouting'] is True and combined['actualSyntheticLocalAacH264MuxTlsCancel'] is True
 assert combined['upgrade']['fromVersionCode']==8 and combined['upgrade']['toVersionCode']==9 and combined['upgrade']['oldConfiguredPendingResumedLocally'] is True
