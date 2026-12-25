@@ -220,6 +220,41 @@ class GalleryTest {
         }
     }
 
+    @Test fun independentReceiverReadsBothMultipleVideoUris() {
+        saveConsent(context,false)
+        val temp=fixture()
+        val reservations=listOf(ClipGallery.reserve(resolver,"Klips-Batch-A-${UUID.randomUUID()}.mp4"),
+            ClipGallery.reserve(resolver,"Klips-Batch-B-${UUID.randomUUID()}.mp4"))
+        val action="app.falseheat.clips.receiver.RESULT.${UUID.randomUUID()}"
+        val latch=CountDownLatch(1)
+        val received=AtomicReference<Intent?>()
+        val response=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){
+            if(intent.action==action){received.set(intent);latch.countDown()}
+        }}
+        ContextCompat.registerReceiver(context,response,IntentFilter(action),ContextCompat.RECEIVER_EXPORTED)
+        try{
+            reservations.forEach{item->runBlocking{ClipGallery.copy(resolver,item.uri,temp)};ClipGallery.publish(resolver,item.uri)}
+            val chooser=ClipGallery.shareMultipleIntent(resolver,reservations.map{it.uri})
+            @Suppress("DEPRECATION")
+            val payload=chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals(Intent.ACTION_SEND_MULTIPLE,payload.action)
+            assertEquals(2,payload.clipData?.itemCount)
+            payload.component=ComponentName("app.falseheat.clips.receiver","app.falseheat.clips.receiver.ReceiveVideoActivity")
+            payload.putExtra("responseAction",action).putExtra("responsePackage",context.packageName)
+            ActivityScenario.launch(MainActivity::class.java).use{scenario->
+                scenario.onActivity{it.startActivity(payload)}
+                assertTrue(latch.await(15,TimeUnit.SECONDS))
+                val actual=requireNotNull(received.get())
+                assertNotEquals(android.os.Process.myUid(),actual.getIntExtra("receiverUid",-1))
+                assertEquals(2,actual.getIntExtra("mediaCount",0))
+                assertTrue(actual.getStringExtra("error"),actual.getBooleanExtra("granted",false))
+                assertTrue(actual.getBooleanExtra("video",false));assertTrue(actual.getBooleanExtra("audio",false))
+            }
+        }finally{
+            context.unregisterReceiver(response);reservations.forEach{cleanupTestMedia(resolver,it.uri)};temp.delete()
+        }
+    }
+
     @Test fun onlyExplicitSourceSilenceAllowsVideoWithoutAudio() {
         assertTrue(sourceExplicitlySilent(org.json.JSONObject("""{"formats":[{"vcodec":"avc1","acodec":"none"}]}""")))
         assertFalse(sourceExplicitlySilent(org.json.JSONObject("""{"formats":[{"vcodec":"avc1","acodec":"none"},{"vcodec":"none","acodec":"aac"}]}""")))

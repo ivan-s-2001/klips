@@ -129,18 +129,21 @@ internal object ClipGallery {
         context.startActivity(shareIntent(context.contentResolver, uri)); true
     }.getOrDefault(false)
 
-    fun shareMultiple(context: Context, uris: List<Uri>): Boolean = runCatching {
+    fun shareMultipleIntent(resolver: ContentResolver, uris: List<Uri>): Intent {
         require(uris.isNotEmpty() && uris.size <= 200 && uris.distinct().size==uris.size)
-        val resolver=context.contentResolver
         require(uris.all{it.scheme=="content"&&it.authority=="media"&&pending(resolver,it)==false})
-        if(uris.size==1)return@runCatching share(context,uris.single())
+        if(uris.size==1)return shareIntent(resolver,uris.single())
         val data=ClipData.newUri(resolver,"Видео Клипс",uris.first())
         uris.drop(1).forEach{data.addItem(ClipData.Item(it))}
         val payload=Intent(Intent.ACTION_SEND_MULTIPLE).setType("video/mp4")
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(uris))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=data}
-        context.startActivity(Intent.createChooser(payload,"Поделиться видео")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=data})
+        return Intent.createChooser(payload,"Поделиться видео")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=data}
+    }
+
+    fun shareMultiple(context: Context, uris: List<Uri>): Boolean = runCatching {
+        context.startActivity(shareMultipleIntent(context.contentResolver,uris))
         true
     }.getOrDefault(false)
 
