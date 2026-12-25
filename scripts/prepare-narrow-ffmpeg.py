@@ -15,7 +15,9 @@ assert '--enable-gnutls ' in text or '--enable-gnutls \\' in text
 assert '--disable-libfdk-aac' in text and '--enable-gpl' in text and '--enable-version3' in text
 text,n=re.subn(r'^TERMUX_PKG_DEPENDS=.*$', 'TERMUX_PKG_DEPENDS="libandroid-glob, libandroid-stub, libbz2, liblzma, openssl, zlib"',text,count=1,flags=re.M)
 assert n==1
-text,n=re.subn(r'^TERMUX_PKG_BUILD_DEPENDS=.*$', 'TERMUX_PKG_BUILD_DEPENDS=""',text,count=1,flags=re.M)
+# Pinned Termux buildorder.py treats an explicitly empty dependency field as a
+# package named "". Omit the optional build dependency line entirely.
+text,n=re.subn(r'^TERMUX_PKG_BUILD_DEPENDS=.*\\n', '',text,count=1,flags=re.M)
 assert n==1
 lines=text.splitlines()
 filtered=[]
