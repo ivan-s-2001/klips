@@ -1,0 +1,97 @@
+{
+  "status": "source-license-mapping-not-complete",
+  "publicReleaseAllowed": false,
+  "evidence": [
+    {
+      "path": "licenses/selfbuilt-supplement/kotlin-2.4.21-LICENSE.txt",
+      "source": "JetBrains/kotlin",
+      "ref": "v2.4.21",
+      "originalPath": "license/LICENSE.txt",
+      "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/kotlin-2.4.21-NOTICE.txt",
+      "source": "JetBrains/kotlin",
+      "ref": "v2.4.21",
+      "originalPath": "license/NOTICE.txt",
+      "gitBlobSha1": "80dbbefa483f605b7e69a1458f9f66b277b61988"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/kotlinx-coroutines-1.9.0-LICENSE.txt",
+      "source": "Kotlin/kotlinx.coroutines",
+      "ref": "1.9.0",
+      "originalPath": "LICENSE.txt",
+      "gitBlobSha1": "9c308d958bf91eafe83f66106ca692ff414a4965"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/kotlinx-serialization-1.7.3-LICENSE.txt",
+      "source": "Kotlin/kotlinx.serialization",
+      "ref": "v1.7.3",
+      "originalPath": "LICENSE.txt",
+      "gitBlobSha1": "9c8f3ea0871e0bfe81da0fa6e7c1d7d156dc380e"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/jetbrains-annotations-23.0.0-LICENSE.txt",
+      "source": "JetBrains/java-annotations",
+      "ref": "23.0.0",
+      "originalPath": "LICENSE.txt",
+      "gitBlobSha1": "4c4a741bfd6103cc173315b0c699ea93bfe71383"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/jspecify-1.0.0-LICENSE.txt",
+      "source": "jspecify/jspecify",
+      "ref": "v1.0.0",
+      "originalPath": "LICENSE",
+      "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/guava-26.0-LICENSE.txt",
+      "source": "google/guava",
+      "ref": "v26.0",
+      "originalPath": "COPYING",
+      "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/guava-26.0-parent-pom.xml",
+      "source": "google/guava",
+      "ref": "v26.0",
+      "originalPath": "pom.xml",
+      "gitBlobSha1": "39a28f16cc309a69e51d53b5790a675396da1438"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/guava-26.0-android-ListenableFuture.java",
+      "source": "google/guava",
+      "ref": "v26.0",
+      "originalPath": "android/guava/src/com/google/common/util/concurrent/ListenableFuture.java",
+      "gitBlobSha1": "5c569730f19fd6111abe09755deaec80bc9044c1"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/androidx-upstream-APACHE-2.0.txt",
+      "source": "androidx/androidx",
+      "ref": "androidx-main",
+      "originalPath": "LICENSE.txt",
+      "gitBlobSha1": "e454a52586f29b8ce8a6799163eac1f875e9ac01"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/astring-1.9.0-LICENSE.txt",
+      "source": "davidbonnet/astring",
+      "ref": "96dfb2b347fc7e4f359b26579198097b9f0b1256",
+      "originalPath": "LICENSE",
+      "gitBlobSha1": "4714dd6f96e1fbdb0dc21b86032c665408a49741"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/meriyah-7.4.2-LICENSE.md",
+      "source": "meriyah/meriyah",
+      "ref": "1029b9b038b6459e217ec5d25e62b07296230cee",
+      "originalPath": "LICENSE.md",
+      "gitBlobSha1": "86e8894ecbb46836357e193e2fc3c0080471d184"
+    },
+    {
+      "path": "licenses/selfbuilt-supplement/yt-dlp-ejs-0.9.0-LICENSE.txt",
+      "source": "yt-dlp/ejs",
+      "ref": "5af8de3bb853104ef77f0718d3f08cd75e7735f6",
+      "originalPath": "LICENSE",
+      "gitBlobSha1": "efb98088164f5786b17e83ed384971fc3c74f93c"
+    }
+  ]
+}
