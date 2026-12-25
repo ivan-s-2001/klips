@@ -25,6 +25,7 @@ class DesignUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun galleryAndFormsInBothThemesAtActualViewport() {
+        completeWelcomeIfNeeded(compose)
         val instr = InstrumentationRegistry.getInstrumentation()
         val mode = InstrumentationRegistry.getArguments().getString("designMode", "default")
         val context = ApplicationProvider.getApplicationContext<Context>()

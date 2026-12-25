@@ -28,6 +28,7 @@ class LibraryUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun galleryOpensAddSheetAndSettingsWithoutLeavingApp() {
+        completeWelcomeIfNeeded(compose)
         compose.onNodeWithText("Клипс").assertExists()
         compose.onNodeWithContentDescription("Добавить ссылку").performClick()
         compose.onNodeWithTag("link-input").assertExists()
@@ -35,6 +36,7 @@ class LibraryUiTest {
     }
 
     @Test fun galleryShowsActualFixtureWithSearchAndProtectedDelete() {
+        completeWelcomeIfNeeded(compose)
         compose.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = ClipStore.get(context)
@@ -79,6 +81,7 @@ class LibraryUiTest {
         }
     }
     @Test fun deniedNotificationShowsUnsentBackgroundClipUntilUserOpensChooser() {
+        completeWelcomeIfNeeded(compose)
         compose.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertFalse("Clean emulator should not grant notification permission before user authorization", downloadNotificationsAvailable(context))
@@ -115,6 +118,7 @@ class LibraryUiTest {
     }
 
     @Test fun settingsShowsOpenSourceLicenseText() {
+        completeWelcomeIfNeeded(compose)
         compose.onNodeWithTag("nav-settings").performClick()
         compose.onNodeWithText("Лицензии открытого ПО").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Лицензия Клипса").fetchSemanticsNodes().isNotEmpty() }
@@ -128,6 +132,7 @@ class LibraryUiTest {
     private data class VisualFixture(val file: String, val title: String, val width: Int, val height: Int, val duration: Int)
 
     @Test fun galleryVisualFixtureDisplaysRealFramesAtSeveralAspectRatios() {
+        completeWelcomeIfNeeded(compose)
         compose.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = ClipStore.get(context)
