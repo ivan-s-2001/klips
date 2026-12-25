@@ -24,7 +24,7 @@ class GalleryFeedUiTest {
         var pending:String?=null
         try{
             InstrumentationRegistry.getInstrumentation().context.assets.open("test-tone.mp4").use{input->file.outputStream().use{input.copyTo(it)}}
-            listOf("https://youtu.be/feedtest001","https://www.instagram.com/reel/FeedFixture002/").forEachIndexed{i,url->
+            (listOf("https://youtu.be/feedtest001","https://www.instagram.com/reel/FeedFixture002/")+(3..18).map{"https://youtu.be/feedtest"+it.toString().padStart(3,'0')}).forEachIndexed{i,url->
                 val link=(parseSharedClip(url) as LinkResult.Accepted).link
                 val id=store.create(link,Quality.AUTO)
                 val reservation=ClipGallery.reserve(context.contentResolver,"Klips-feed-$i.mp4")
@@ -41,12 +41,13 @@ class GalleryFeedUiTest {
             compose.onNodeWithTag("nav-queue").assertDoesNotExist()
             compose.onNodeWithText("Доступно обновление").assertDoesNotExist()
             compose.onNodeWithText("25%").assertExists()
+            assertTrue(compose.onAllNodesWithTag("video-${saved.first().first}").fetchSemanticsNodes().isEmpty())
             captureCandidateScreenshot("gallery-inline-progress.png")
             compose.onNodeWithText("Годы").performClick()
             compose.onNodeWithText("Перейти к году").assertIsDisplayed()
             compose.onNodeWithText("2025").performClick()
             compose.waitForIdle()
-            compose.onNodeWithTag("video-${saved.first().first}").assertExists()
+            compose.onNodeWithTag("video-${saved.first().first}").assertIsDisplayed()
             captureCandidateScreenshot("gallery-date-jump.png")
             compose.onNodeWithText("Выбрать").performClick()
             compose.onNodeWithTag("video-${saved.first().first}").performClick()

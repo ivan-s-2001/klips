@@ -64,7 +64,7 @@ internal object CobaltEngine {
             }}
             val obj=try{JSONObject(bytes.toString(Charsets.UTF_8.name()))}catch(_:org.json.JSONException){throw CobaltFailure(ClipError.COBALT_RESPONSE)}
             cobaltResponse(endpoint,obj)
-        }catch(e:IOException){interrupted();throw CobaltFailure(ClipError.NETWORK)}
+        }catch(e:IOException){if(active[id]!==control)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
         finally{active.remove(id,control);control.disconnect()}
         val media=when(reply){is CobaltReply.Media->reply;is CobaltReply.Failure->throw CobaltFailure(reply.error)}
         if(!permitted(context,endpoint))throw CobaltFailure(ClipError.COBALT_CONFIG)
@@ -80,6 +80,7 @@ internal object CobaltEngine {
             var count=0L
             val out=try{tmp.outputStream().buffered()}catch(_:IOException){throw CobaltFailure(ClipError.STORAGE)}
             out.use{o->tunnel.inputStream.use{input->val buf=ByteArray(64*1024);while(true){
+                if(active[id]!==tunnel)throw kotlinx.coroutines.CancellationException("Transfer canceled")
                 interrupted();val n=input.read(buf);if(n<0)break
                 count+=n;if(count>LIMIT)throw NoPlayableVideo()
                 try{o.write(buf,0,n)}catch(_:IOException){throw CobaltFailure(ClipError.STORAGE)}
@@ -88,7 +89,7 @@ internal object CobaltEngine {
             if(count<=0||size>0&&count!=size)throw NoPlayableVideo()
             if(!tmp.renameTo(file))throw CobaltFailure(ClipError.STORAGE)
             finishFile(file,media.title)
-        }catch(e:IOException){interrupted();throw CobaltFailure(ClipError.NETWORK)}
+        }catch(e:IOException){if(active[id]!==tunnel)throw kotlinx.coroutines.CancellationException("Transfer canceled");interrupted();throw CobaltFailure(ClipError.NETWORK)}
         finally{active.remove(id,tunnel);tunnel.disconnect();tmp.delete()}
     }
 }
