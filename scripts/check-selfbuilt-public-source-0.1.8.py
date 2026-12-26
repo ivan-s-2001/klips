@@ -39,7 +39,7 @@ unit=json.loads(parts['UNIT-TESTS.json'].read_bytes())
 assert unit['tests']==m['technicalReview']['armJVMTestsPassed']==33 and unit['failures']==unit['errors']==unit['skipped']==0
 assert unit['variant']=='debug' and unit['releaseLintAndAssembly']=='separate-required-tasks'
 combined=json.loads(parts['COMBINED-X86-RESULTS.json'].read_bytes())
-assert combined['actualAndroidInstrumentation'] is True and combined['expected']==combined['passed']==37 and combined['failed']==0
+assert combined['actualAndroidInstrumentation'] is True and combined['expected']==combined['passed']==52 and combined['failed']==0
 assert combined['apiLevel']==35 and combined['abi']=='x86_64'
 assert combined['priorIndependentRun']==51855159288 and combined['priorIndependentCommit']=='96e6f92ebb2fdb40d1764578737be9d6e5359c1a'
 assert combined['focusedUiRun']==51857056404 and combined['focusedUiCommit']=='bcda90fa37bedfbfceeb451ed307c37440520045'
